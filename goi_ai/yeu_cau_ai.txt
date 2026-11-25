@@ -1,0 +1,5 @@
+# Thư viện của gói AI (ngoài torch/torchvision, cài riêng theo GPU trong cai_dat_ai.bat)
+ultralytics==8.4.115
+opencv-python-headless>=4.9
+numpy>=1.26,<2.3
+pillow>=10.0

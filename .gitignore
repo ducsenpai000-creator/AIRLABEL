@@ -1,0 +1,19 @@
+# Chỉ đưa lên những gì cần để dựng lại và phát hành AirLabel. Mọi thứ khác (dữ liệu, model, file thử) để lại trên máy.
+/*
+!/.gitignore
+!/README.md
+!/airlabel_src/
+!/app/
+!/vendor/
+!/mau/
+!/goi_ai/
+!/phat_hanh/
+!/*.py
+!/*.bat
+!/ban-gan-nhan.html
+
+# không bao giờ đưa lên
+_bi_mat/
+/app/dist/
+__pycache__/
+*.pyc

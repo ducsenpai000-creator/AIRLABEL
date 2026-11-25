@@ -1,0 +1,46 @@
+"""Ghép mã nguồn AirLabel thành một file airlabel.html (dạng trang Artifact: không có <!doctype>/<html>/<head>/<body>).
+Máy chủ may_chu.py tự bọc khung HTML và đổi đường dẫn thư viện sang thư mục vendor/ để chạy không cần Internet.
+Chạy: D:\\LABEL\\bin\\python-qgis-ltr.bat D:\\LABEL\\BanGanNhan\\airlabel_src\\build.py
+"""
+from pathlib import Path
+
+SRC = Path(__file__).resolve().parent
+TOOL = SRC.parent
+VENDOR = TOOL / "vendor"
+CDN = [
+    "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js",
+    "https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.min.js",
+    "https://cdn.jsdelivr.net/npm/polygon-clipping@0.15.7/dist/polygon-clipping.umd.min.js",
+    "https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js",
+    "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",
+    "https://cdn.jsdelivr.net/npm/d3-array@3.2.4/dist/d3-array.min.js",
+    "https://cdn.jsdelivr.net/npm/d3-contour@4.0.2/dist/d3-contour.min.js",
+    "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.17.3/dist/ort.wasm.min.js",
+]
+css = "\n".join([(VENDOR / "leaflet.css").read_text(encoding="utf-8"),
+                 (VENDOR / "leaflet-geoman.css").read_text(encoding="utf-8"),
+                 (SRC / "style.css").read_text(encoding="utf-8")])
+js = "\n".join((SRC / f).read_text(encoding="utf-8") for f in ["1_core.js", "2_geom.js", "3_export.js", "9_geo.js", "4_model.js", "8_guide.js", "10_app.js", "5_ui.js", "6_train.js", "7_browsertrain.js"])
+# CSS của Geoman có SVG chứa thẻ </style>: thoát để thẻ <style> của trang không bị đóng sớm (CSS hiểu "\/" là "/").
+css = css.replace("</style", "<\\/style")
+js = js.replace("</script", "<\\/script")
+assert "</style" not in css and "</script" not in js
+html = f"""<title>AirLabel</title>
+<meta name="description" content="Bàn gán nhãn ảnh viễn thám theo Quy trình V2: vẽ polygon và khung xoay, QC khi chốt ảnh, xuất gói V2, COCO, YOLO.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+{css}
+</style>
+{(SRC / "body.html").read_text(encoding="utf-8")}
+{chr(10).join(f'<script src="{u}"></script>' for u in CDN)}
+<script>
+(() => {{
+{js}
+}})();
+</script>
+"""
+out = TOOL / "airlabel.html"
+out.write_text(html, encoding="utf-8")
+print(f"{out}  {len(html.encode('utf-8')) / 1024:.0f} KB")

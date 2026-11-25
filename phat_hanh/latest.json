@@ -1,0 +1,13 @@
+{
+ "phien_ban": "1.0",
+ "ghi_chu": [
+  "Bản đầu tiên của app desktop AirLabel.",
+  "Gán nhãn theo Quy trình V2: 26 lớp, khung bbox thường và xoay, QC khi chốt ảnh.",
+  "Xuất gói V2 (kèm dự án QGIS .qgz), COCO, YOLO.",
+  "Ảnh và nhãn lưu thẳng xuống máy; tự kiểm tra và hỏi cập nhật khi mở app."
+ ],
+ "tep": "phat_hanh/AirLabel_app_1.0.zip",
+ "sha256": "8c85f1fd59db198c696a4ce06f7b0c0be1242e93f473f5abb3fb7ee7e37c4ef2",
+ "kich_thuoc": 3988719,
+ "bo_cai": "phat_hanh/AirLabel_1.0_CaiDat.zip"
+}

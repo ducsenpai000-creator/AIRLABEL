@@ -1,0 +1,321 @@
+"""Máy chủ của app desktop AirLabel (chỉ thư viện chuẩn Python, chạy bằng runtime đi kèm).
+Khởi động bởi AirLabel.pyw:  python app_server.py --port <cổng>
+Cấu trúc cài đặt (thư mục gốc = 2 cấp trên file này):
+    runtime\\                  Python đi kèm
+    app\\<phiên bản>\\         file này, airlabel.html, vendor\\, mau\\, phien_ban.json, cau_hinh_capnhat.json
+    app\\hien_tai.txt          phiên bản đang dùng
+    DuLieu\\kho\\{blob,lab}\\   ảnh và nhãn (thay cho bộ nhớ trình duyệt) — cập nhật KHÔNG đụng tới
+Gói xuất lưu vào Tài liệu\\AirLabel_XuatRa. Cập nhật đọc thư mục phat_hanh/ của kho GitHub riêng (mã chỉ đọc).
+"""
+import hashlib, io, json, os, re, shutil, subprocess, sys, threading, time, urllib.error, urllib.request, zipfile
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+
+APP_DIR = Path(__file__).resolve().parent
+ROOT = APP_DIR.parent.parent
+DATA = ROOT / "DuLieu"
+KHO = DATA / "kho"
+XUAT = Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Documents" / "AirLabel_XuatRa"
+CAI_DAT = DATA / "cai_dat_app.json"
+PHIEN_BAN = json.loads((APP_DIR / "phien_ban.json").read_text(encoding="utf-8"))["phien_ban"]
+KEY_RE = re.compile(r"^[A-Za-z0-9_\-]{1,120}$")
+CDN_TO_VENDOR = {
+    "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js": "vendor/leaflet.js",
+    "https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.min.js": "vendor/leaflet-geoman.min.js",
+    "https://cdn.jsdelivr.net/npm/polygon-clipping@0.15.7/dist/polygon-clipping.umd.min.js": "vendor/polygon-clipping.umd.min.js",
+    "https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js": "vendor/geotiff.js",
+    "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js": "vendor/jszip.min.js",
+    "https://cdn.jsdelivr.net/npm/d3-array@3.2.4/dist/d3-array.min.js": "vendor/d3-array.min.js",
+    "https://cdn.jsdelivr.net/npm/d3-contour@4.0.2/dist/d3-contour.min.js": "vendor/d3-contour.min.js",
+    "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.17.3/dist/ort.wasm.min.js": "vendor/ort.wasm.min.js",
+}
+
+
+def log(*a):
+    DATA.mkdir(parents=True, exist_ok=True)
+    with open(DATA / "nhat_ky.txt", "a", encoding="utf-8") as f:
+        f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + " ".join(str(x) for x in a) + "\n")
+
+
+def settings():
+    try:
+        return json.loads(CAI_DAT.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def save_settings(s):
+    DATA.mkdir(parents=True, exist_ok=True)
+    tmp = CAI_DAT.with_suffix(".tmp"); tmp.write_text(json.dumps(s, ensure_ascii=False, indent=1), encoding="utf-8"); os.replace(tmp, CAI_DAT)
+
+
+def page():
+    html = (APP_DIR / "airlabel.html").read_text(encoding="utf-8")
+    for cdn, local in CDN_TO_VENDOR.items():
+        if (APP_DIR / local).is_file():
+            html = html.replace(f'src="{cdn}"', f'src="{local}"')
+    boot = f'<script>window.AIRLABEL_APP={json.dumps({"phien_ban": PHIEN_BAN})};</script>'
+    return ('<!doctype html><html lang="vi"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
+            '<style>[hidden]{display:none!important}body{margin:0}</style>' + boot + '</head><body>' + html + '</body></html>').encode("utf-8")
+
+
+# ============================== Kho dữ liệu trên ổ đĩa ==============================
+def kho_path(store, key=None):
+    if store not in ("blob", "lab"):
+        return None
+    d = KHO / store
+    if key is None:
+        return d
+    if not KEY_RE.match(key):
+        return None
+    return d / (key + (".json" if store == "lab" else ".bin"))
+
+
+# ============================== Cập nhật qua GitHub ==============================
+def ver_tuple(v):
+    return tuple(int(x) for x in re.findall(r"\d+", str(v))) or (0,)
+
+
+class Updater:
+    def __init__(self):
+        self.info = {"phien_ban": PHIEN_BAN, "moi": None, "loi": None, "dang_kiem": False, "dang_tai": False, "phan_tram": 0, "xong": None}
+        try:
+            self.cfg = json.loads((APP_DIR / "cau_hinh_capnhat.json").read_text(encoding="utf-8"))
+        except Exception:
+            self.cfg = {}
+
+    def _get(self, path, raw=True, timeout=10):
+        local = os.environ.get("AIRLABEL_NGUON_CAPNHAT")           # chỉ dùng để thử: thư mục giả lập kho
+        if local:
+            return (Path(local) / path).read_bytes()
+        repo, token = self.cfg.get("repo"), self.cfg.get("token")
+        if not repo:
+            raise RuntimeError("bản này không có cấu hình cập nhật")
+        req = urllib.request.Request(f"https://api.github.com/repos/{repo}/contents/{path}",
+                                     headers={"Accept": "application/vnd.github.raw" if raw else "application/vnd.github+json",
+                                              "User-Agent": "AirLabel-capnhat", "X-GitHub-Api-Version": "2022-11-28",
+                                              **({"Authorization": f"Bearer {token}"} if token else {})})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.read()
+
+    def check(self):
+        self.info.update(dang_kiem=True, loi=None)
+        try:
+            latest = json.loads(self._get("phat_hanh/latest.json", timeout=4).decode("utf-8-sig"))   # chịu được file có BOM
+            moi = latest if ver_tuple(latest.get("phien_ban")) > ver_tuple(PHIEN_BAN) else None
+            self.info["moi"] = moi
+            log("kiem tra cap nhat:", "co ban " + moi["phien_ban"] if moi else "dang moi nhat")
+        except Exception as e:                                        # mất mạng: dùng tiếp bản hiện tại, không báo lỗi to
+            self.info["loi"] = f"Không kiểm tra được cập nhật ({type(e).__name__})"
+            log("kiem tra cap nhat loi:", repr(e))
+        finally:
+            self.info["dang_kiem"] = False
+        return self.info
+
+    def install(self):
+        moi = self.info.get("moi")
+        if not moi or self.info["dang_tai"]:
+            return
+        self.info.update(dang_tai=True, phan_tram=5, loi=None)
+        try:
+            data = self._get(moi["tep"], timeout=600)
+            self.info["phan_tram"] = 60
+            if hashlib.sha256(data).hexdigest() != moi.get("sha256"):
+                raise RuntimeError("mã băm không khớp, file tải về bị hỏng")
+            ver = moi["phien_ban"]
+            if not re.match(r"^[0-9][0-9.]*$", ver):
+                raise RuntimeError("số phiên bản không hợp lệ")
+            apps = ROOT / "app"; tmp = apps / f"_{ver}_dang_cai"; dst = apps / ver
+            shutil.rmtree(tmp, ignore_errors=True); tmp.mkdir(parents=True)
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                for m in z.infolist():
+                    t = (tmp / m.filename).resolve()
+                    if m.filename.startswith(("/", "\\")) or ".." in Path(m.filename).parts or tmp.resolve() not in t.parents:
+                        raise RuntimeError(f"đường dẫn lạ trong gói: {m.filename}")
+                z.extractall(tmp)
+            if not (tmp / "app_server.py").is_file() or not (tmp / "airlabel.html").is_file():
+                raise RuntimeError("gói cập nhật thiếu file chính")
+            self.info["phan_tram"] = 90
+            shutil.rmtree(dst, ignore_errors=True); tmp.rename(dst)
+            (apps / "hien_tai.txt").write_text(ver, encoding="utf-8")
+            if (dst / "AirLabel.pyw").is_file():                 # trình khởi động mới (dùng từ lần mở app sau)
+                try:
+                    shutil.copy2(dst / "AirLabel.pyw", ROOT / "AirLabel.pyw.moi"); os.replace(ROOT / "AirLabel.pyw.moi", ROOT / "AirLabel.pyw")
+                except OSError as e:
+                    log("khong thay duoc trinh khoi dong:", repr(e))
+            # giữ bản mới và bản ngay trước (để quay lại khi cần), xóa bản cũ hơn
+            vers = sorted([p for p in apps.iterdir() if p.is_dir() and re.match(r"^[0-9][0-9.]*$", p.name)], key=lambda p: ver_tuple(p.name))
+            for p in vers[:-2]:
+                shutil.rmtree(p, ignore_errors=True)
+            self.info.update(phan_tram=100, xong=ver)
+            log("da cai ban", ver)
+        except Exception as e:
+            self.info["loi"] = f"Cập nhật không thành công: {e}"
+            log("cai cap nhat loi:", repr(e))
+        finally:
+            self.info["dang_tai"] = False
+
+
+UPD = Updater()
+EXIT_CODE = {"code": 0}
+
+
+class Handler(SimpleHTTPRequestHandler):
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".wasm": "application/wasm", ".js": "text/javascript"}
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, directory=str(APP_DIR), **k)
+
+    def log_message(self, *a):
+        pass
+
+    def send_json(self, code, obj):
+        body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code); self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body))); self.send_header("Cache-Control", "no-store"); self.end_headers()
+        self.wfile.write(body)
+
+    def read_body(self, limit):
+        n = int(self.headers.get("Content-Length") or 0)
+        return self.rfile.read(n) if 0 < n <= limit else None
+
+    def guard(self):
+        # chỉ nhận yêu cầu từ chính trang app (chặn trang web khác gửi lệnh vào máy chủ cục bộ)
+        if self.headers.get("X-Ban-Gan-Nhan") != "1":
+            self.send_json(403, {"loi": "Thiếu header X-Ban-Gan-Nhan"}); return False
+        return True
+
+    def do_GET(self):
+        u = urlparse(self.path); p = unquote(u.path)
+        if p in ("/", "/index.html"):
+            body = page()
+            self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body))); self.send_header("Cache-Control", "no-store"); self.end_headers()
+            self.wfile.write(body); return
+        if p == "/api/al/info":
+            return self.send_json(200, {"airlabel": True, "app": True, "local": True, "phien_ban": PHIEN_BAN, "models": [],
+                                        "sam_ok": False, "train_ok": False, "bases": [], "thu_muc_xuat": str(XUAT), "thu_muc_du_lieu": str(DATA)})
+        if p == "/api/app/capnhat":
+            return self.send_json(200, {**UPD.info, "bo_qua": settings().get("bo_qua", [])})
+        m = re.match(r"^/api/app/kho/(blob|lab)(?:/([^/]+))?$", p)
+        if m:
+            store, key = m.group(1), m.group(2)
+            if key is None:
+                d = kho_path(store)
+                keys = sorted(f.stem for f in d.glob("*.json" if store == "lab" else "*.bin")) if d.is_dir() else []
+                return self.send_json(200, keys)
+            f = kho_path(store, key)
+            if not f or not f.is_file():
+                return self.send_json(404, {"loi": "không có"})
+            data = f.read_bytes()
+            ctype = "application/json; charset=utf-8" if store == "lab" else ((f.with_suffix(".type").read_text() if f.with_suffix(".type").is_file() else "") or "application/octet-stream")
+            self.send_response(200); self.send_header("Content-Type", ctype); self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(data); return
+        if p.startswith(("/vendor/", "/mau/")):
+            return super().do_GET()
+        self.send_error(404)
+
+    def do_PUT(self):
+        p = unquote(urlparse(self.path).path)
+        m = re.match(r"^/api/app/kho/(blob|lab)/([^/]+)$", p)
+        if not m or not self.guard():
+            return None if m else self.send_error(404)
+        f = kho_path(m.group(1), m.group(2))
+        if not f:
+            return self.send_json(400, {"loi": "khóa không hợp lệ"})
+        data = self.read_body(2 * 1024 * 1024 * 1024)
+        if data is None:
+            return self.send_json(413, {"loi": "rỗng hoặc quá lớn"})
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_suffix(f.suffix + ".tmp"); tmp.write_bytes(data); os.replace(tmp, f)
+        if m.group(1) == "blob":
+            f.with_suffix(".type").write_text(self.headers.get("Content-Type") or "", encoding="utf-8")
+        return self.send_json(200, {"ok": True})
+
+    def do_DELETE(self):
+        p = unquote(urlparse(self.path).path)
+        m = re.match(r"^/api/app/kho/(blob|lab)(?:/([^/]+))?$", p)
+        if not m or not self.guard():
+            return None if m else self.send_error(404)
+        store, key = m.group(1), m.group(2)
+        if key is None:
+            d = kho_path(store)
+            if d.is_dir():
+                for f in d.iterdir():
+                    f.unlink(missing_ok=True)
+        else:
+            f = kho_path(store, key)
+            if f:
+                f.unlink(missing_ok=True); f.with_suffix(".type").unlink(missing_ok=True)
+        return self.send_json(200, {"ok": True})
+
+    def do_POST(self):
+        u = urlparse(self.path); p = unquote(u.path); q = parse_qs(u.query)
+        if not self.guard():
+            return
+        if p == "/api/al/luu":
+            name = os.path.basename(q.get("ten", [""])[0])
+            if not re.match(r"^[A-Za-z0-9_\-]+\.zip$", name):
+                return self.send_json(400, {"loi": "Tên gói không hợp lệ"})
+            data = self.read_body(1536 * 1024 * 1024)
+            if not data:
+                return self.send_json(413, {"loi": "Gói rỗng hoặc quá 1,5 GB"})
+            dest, k = XUAT / name[:-4], 2
+            while dest.exists():
+                dest = XUAT / f"{name[:-4]}_{k}"; k += 1
+            try:
+                with zipfile.ZipFile(io.BytesIO(data)) as z:
+                    base = dest.resolve()
+                    for mm in z.infolist():
+                        t = (dest / mm.filename).resolve()
+                        if mm.filename.startswith(("/", "\\")) or ".." in Path(mm.filename).parts or (base not in t.parents and t != base):
+                            return self.send_json(400, {"loi": f"Đường dẫn không hợp lệ trong gói: {mm.filename}"})
+                    dest.mkdir(parents=True)
+                    z.extractall(dest)
+            except zipfile.BadZipFile:
+                return self.send_json(400, {"loi": "File không phải zip"})
+            return self.send_json(200, {"thu_muc": str(dest)})
+        if p == "/api/app/mo_thu_muc":
+            target = Path(q.get("duong", [str(XUAT)])[0]).resolve()
+            if not (target == XUAT.resolve() or XUAT.resolve() in target.parents or target == DATA.resolve()):
+                return self.send_json(400, {"loi": "Chỉ mở được thư mục xuất hoặc dữ liệu của AirLabel"})
+            target.mkdir(parents=True, exist_ok=True)
+            subprocess.Popen(["explorer.exe", str(target)])
+            return self.send_json(200, {"ok": True})
+        if p == "/api/app/capnhat/kiem_tra":
+            return self.send_json(200, {**UPD.check(), "bo_qua": settings().get("bo_qua", [])})
+        if p == "/api/app/capnhat/tai":
+            threading.Thread(target=UPD.install, daemon=True).start()
+            return self.send_json(200, {"ok": True})
+        if p == "/api/app/capnhat/bo_qua":
+            v = q.get("phien_ban", [""])[0]
+            s = settings(); s["bo_qua"] = sorted(set(s.get("bo_qua", [])) | ({v} if v else set())); save_settings(s)
+            return self.send_json(200, {"ok": True})
+        if p == "/api/app/khoi_dong_lai":
+            EXIT_CODE["code"] = 75                     # AirLabel.pyw thấy mã 75 thì mở lại app bằng bản mới
+            self.send_json(200, {"ok": True})
+            threading.Thread(target=lambda: (time.sleep(0.3), SERVER.shutdown()), daemon=True).start()
+            return
+        self.send_error(404)
+
+
+SERVER = None
+
+
+def main():
+    global SERVER
+    port = int(sys.argv[sys.argv.index("--port") + 1]) if "--port" in sys.argv else 8790
+    SERVER = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    log(f"app {PHIEN_BAN} chay o cong {port}")
+    threading.Thread(target=UPD.check, daemon=True).start()       # kiểm tra cập nhật nền khi mở app
+    try:
+        SERVER.serve_forever()
+    finally:
+        SERVER.server_close()
+    sys.exit(EXIT_CODE["code"])
+
+
+if __name__ == "__main__":
+    main()
