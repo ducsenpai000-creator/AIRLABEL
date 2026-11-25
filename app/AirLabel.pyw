@@ -1,4 +1,5 @@
-"""Trình khởi động app AirLabel (lối tắt trên Desktop gọi: runtime\\pythonw.exe AirLabel.pyw).
+"""Trình khởi động cũ của AirLabel 1.0 (lối tắt gọi: runtime\\pythonw.exe AirLabel.pyw).
+Từ 1.1: chuyển sang cửa sổ riêng AirLabel.exe (xem chuyen_sang_exe); phần dưới chỉ còn là đường lui khi thiếu exe.
 - Chọn phiên bản trong app\\hien_tai.txt, bật app_server.py ở một cổng trống trên 127.0.0.1.
 - Mở cửa sổ app bằng Edge / Chrome / Brave (chế độ --app, hồ sơ riêng trong DuLieu\\trinh_duyet).
 - Máy chủ thoát với mã 75 (vừa cập nhật) -> đóng cửa sổ cũ, mở lại bằng phiên bản mới.
@@ -77,8 +78,45 @@ def running_instance():
         return None
 
 
+def chuyen_sang_exe():
+    """Từ bản 1.1 app có cửa sổ riêng AirLabel.exe. Máy cài 1.0 (lối tắt trỏ vào file này) được chuyển sang tự động:
+    chép vỏ exe ra thư mục gốc, sửa lối tắt, đăng ký mục gỡ cài đặt, rồi mở AirLabel.exe. Trả False nếu chưa có exe."""
+    exe = ROOT / "AirLabel.exe"
+    try:
+        vo = app_dir() / "vo"
+        if vo.is_dir() and not exe.is_file():
+            import shutil
+            for f in vo.iterdir():
+                if f.is_file():
+                    shutil.copy2(f, ROOT / f.name)
+        if not exe.is_file():
+            return False
+        if os.environ.get("AIRLABEL_THU_KHONG_LOI_TAT") == "1":            # chạy thử trên bản sao: không đụng lối tắt / registry thật
+            subprocess.Popen([str(exe)], cwd=str(ROOT))
+            return True
+        ps = ("$s = New-Object -ComObject WScript.Shell; foreach ($p in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'))) {"
+              " $f = Join-Path $p 'AirLabel.lnk'; if (Test-Path $f) { $l = $s.CreateShortcut($f); $l.TargetPath = $env:AL_EXE; $l.Arguments = '';"
+              " $l.WorkingDirectory = $env:AL_ROOT; $l.IconLocation = $env:AL_EXE + ',0'; $l.Save() } }")
+        subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps], creationflags=NO_WINDOW,
+                       env={**os.environ, "AL_EXE": str(exe), "AL_ROOT": str(ROOT)}, capture_output=True, timeout=60)
+        import winreg
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Uninstall\AirLabel") as k:
+            for name, val in (("DisplayName", "AirLabel"), ("DisplayVersion", app_dir().name), ("Publisher", "AirLabel"),
+                              ("DisplayIcon", f'"{exe}",0'), ("UninstallString", f'"{exe}" --go'), ("InstallLocation", str(ROOT))):
+                winreg.SetValueEx(k, name, 0, winreg.REG_SZ, val)
+            winreg.SetValueEx(k, "NoModify", 0, winreg.REG_DWORD, 1); winreg.SetValueEx(k, "NoRepair", 0, winreg.REG_DWORD, 1)
+        log("chuyen sang AirLabel.exe")
+        subprocess.Popen([str(exe)], cwd=str(ROOT))
+        return True
+    except Exception as e:
+        log("chuyen sang exe loi:", repr(e))
+        return exe.is_file() and subprocess.Popen([str(exe)], cwd=str(ROOT)) is not None
+
+
 def main():
     DATA.mkdir(parents=True, exist_ok=True)
+    if os.environ.get("AIRLABEL_THU_AN") != "1" and chuyen_sang_exe():
+        return
     browser = find_browser()
     port0 = running_instance()
     if port0:

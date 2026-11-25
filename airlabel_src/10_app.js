@@ -63,3 +63,10 @@ $('#updSkip').addEventListener('click', async () => { await appPost('/api/app/ca
 $('#btnCheckUpd').addEventListener('click', () => checkUpdate(true));
 $('#btnOpenData').addEventListener('click', () => appPost('/api/app/mo_thu_muc?duong=' + encodeURIComponent(server?.thu_muc_du_lieu || '')));
 $('#btnOpenOut').addEventListener('click', () => appPost('/api/app/mo_thu_muc?duong=' + encodeURIComponent(lastOutDir || server?.thu_muc_xuat || '')));
+/* Cửa sổ app (AirLabel.exe) gọi trước khi đóng: 'ok' = đóng được luôn; 'hoi' = còn thay đổi chưa lưu ở chế độ lưu thủ công. */
+window.__alDong = async () => {
+  if (!dirty || !cur) return 'ok';
+  if (saveMode() === 'auto') { await saveCurrent('tu_dong'); return 'ok'; }
+  return 'hoi';
+};
+window.__alLuu = async () => (cur ? await saveCurrent('tay') : true) ? 'ok' : 'loi';

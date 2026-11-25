@@ -4,5 +4,11 @@
   "Gán nhãn theo Quy trình V2: 26 lớp, khung bbox thường và xoay, QC khi chốt ảnh.",
   "Xuất gói V2 (kèm dự án QGIS .qgz), COCO, YOLO.",
   "Ảnh và nhãn lưu thẳng xuống máy; tự kiểm tra và hỏi cập nhật khi mở app."
+ ],
+ "1.1": [
+  "AirLabel có cửa sổ riêng (AirLabel.exe), không còn mở qua trình duyệt.",
+  "Đóng app sẽ tự lưu nhãn đang sửa (chế độ lưu thủ công thì hỏi trước khi thoát).",
+  "Cấu hình lớp, màu nhãn và tùy chọn được lưu trên máy, không mất sau mỗi lần mở lại.",
+  "Có mục gỡ cài đặt trong Settings > Apps; cửa sổ nhớ kích thước và vị trí lần trước."
  ]
 }

@@ -136,6 +136,7 @@ input[type=color] { width: 42px; height: 30px; border: 1px solid var(--line); bo
 /* Dot theo chuột (marker gợi ý của Geoman) nằm ngay dưới con trỏ: không được nhận chuột, nếu không nó "nuốt" sự kiện
    rê chuột của bản đồ và dot đứng khựng / mất dấu. */
 #map .marker-icon.cursor-marker, #map .marker-icon.cursor-marker::before { pointer-events: none !important; }
+#map.al-zooming .marker-icon.cursor-marker { visibility: hidden; }   /* đang zoom: dot riêng bám chuột thay cho dot của Geoman */
 /* vùng bấm rộng hơn hình nút (vô hình) để dễ trúng: thêm 5 px mỗi phía */
 #map .marker-icon::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; }
 #map .marker-icon:hover { outline: 2px solid var(--node-line, #0b0f14); outline-offset: 1px; }

@@ -50,12 +50,37 @@ def save_settings(s):
     tmp = CAI_DAT.with_suffix(".tmp"); tmp.write_text(json.dumps(s, ensure_ascii=False, indent=1), encoding="utf-8"); os.replace(tmp, CAI_DAT)
 
 
+GIAO_DIEN = DATA / "giao_dien.json"           # cấu hình lớp, màu, tùy chọn của giao diện (thay cho localStorage)
+GD_KEY_RE = re.compile(r"^[A-Za-z0-9_.\-]{1,80}$")
+GD_LOCK = threading.Lock()
+
+
+def giao_dien():
+    try:
+        d = json.loads(GIAO_DIEN.read_text(encoding="utf-8"))
+        return {k: v for k, v in d.items() if isinstance(v, str)}
+    except Exception:
+        return {}
+
+
+def set_giao_dien(key, value):
+    with GD_LOCK:
+        d = giao_dien()
+        if value is None:
+            d.pop(key, None)
+        else:
+            d[key] = value
+        DATA.mkdir(parents=True, exist_ok=True)
+        tmp = GIAO_DIEN.with_suffix(".tmp"); tmp.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8"); os.replace(tmp, GIAO_DIEN)
+
+
 def page():
     html = (APP_DIR / "airlabel.html").read_text(encoding="utf-8")
     for cdn, local in CDN_TO_VENDOR.items():
         if (APP_DIR / local).is_file():
             html = html.replace(f'src="{cdn}"', f'src="{local}"')
-    boot = f'<script>window.AIRLABEL_APP={json.dumps({"phien_ban": PHIEN_BAN})};</script>'
+    boot_data = json.dumps({"phien_ban": PHIEN_BAN, "giao_dien": giao_dien()}, ensure_ascii=False).replace("<", "\\u003c")
+    boot = f'<script>window.AIRLABEL_APP={boot_data};</script>'
     return ('<!doctype html><html lang="vi"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
             '<style>[hidden]{display:none!important}body{margin:0}</style>' + boot + '</head><body>' + html + '</body></html>').encode("utf-8")
@@ -76,6 +101,30 @@ def kho_path(store, key=None):
 # ============================== Cập nhật qua GitHub ==============================
 def ver_tuple(v):
     return tuple(int(x) for x in re.findall(r"\d+", str(v))) or (0,)
+
+
+def cap_nhat_vo(src):
+    """Chép vỏ app mới (AirLabel.exe + thư viện WebView2) ra thư mục gốc. File đang chạy không ghi đè được nhưng
+    đổi tên được: đổi file cũ sang .cu rồi chép file mới vào; AirLabel.exe xóa các file .cu ở lần mở sau."""
+    if not src.is_dir():
+        return
+    for f in src.iterdir():
+        if not f.is_file():
+            continue
+        t = ROOT / f.name
+        try:
+            if t.is_file() and t.read_bytes() == f.read_bytes():
+                continue
+            if t.exists():
+                old = t.with_name(t.name + ".cu")
+                try:
+                    old.unlink(missing_ok=True)
+                except OSError:
+                    old = t.with_name(t.name + f".{int(time.time())}.cu")
+                os.replace(t, old)
+            shutil.copy2(f, t)
+        except OSError as e:
+            log("khong thay duoc", f.name, repr(e))
 
 
 class Updater:
@@ -145,6 +194,7 @@ class Updater:
                     shutil.copy2(dst / "AirLabel.pyw", ROOT / "AirLabel.pyw.moi"); os.replace(ROOT / "AirLabel.pyw.moi", ROOT / "AirLabel.pyw")
                 except OSError as e:
                     log("khong thay duoc trinh khoi dong:", repr(e))
+            cap_nhat_vo(dst / "vo")
             # giữ bản mới và bản ngay trước (để quay lại khi cần), xóa bản cũ hơn
             vers = sorted([p for p in apps.iterdir() if p.is_dir() and re.match(r"^[0-9][0-9.]*$", p.name)], key=lambda p: ver_tuple(p.name))
             for p in vers[:-2]:
@@ -217,8 +267,25 @@ class Handler(SimpleHTTPRequestHandler):
             return super().do_GET()
         self.send_error(404)
 
+    def giao_dien_req(self, p, put):
+        key = p[len("/api/app/giao_dien/"):]
+        if not GD_KEY_RE.match(key):
+            return self.send_json(400, {"loi": "khóa không hợp lệ"})
+        if not self.guard():
+            return None
+        if put:
+            data = self.read_body(8 * 1024 * 1024)
+            if data is None:
+                return self.send_json(413, {"loi": "rỗng hoặc quá lớn"})
+            set_giao_dien(key, data.decode("utf-8"))
+        else:
+            set_giao_dien(key, None)
+        return self.send_json(200, {"ok": True})
+
     def do_PUT(self):
         p = unquote(urlparse(self.path).path)
+        if p.startswith("/api/app/giao_dien/"):
+            return self.giao_dien_req(p, True)
         m = re.match(r"^/api/app/kho/(blob|lab)/([^/]+)$", p)
         if not m or not self.guard():
             return None if m else self.send_error(404)
@@ -236,6 +303,8 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_DELETE(self):
         p = unquote(urlparse(self.path).path)
+        if p.startswith("/api/app/giao_dien/"):
+            return self.giao_dien_req(p, False)
         m = re.match(r"^/api/app/kho/(blob|lab)(?:/([^/]+))?$", p)
         if not m or not self.guard():
             return None if m else self.send_error(404)
@@ -304,12 +373,25 @@ class Handler(SimpleHTTPRequestHandler):
 SERVER = None
 
 
+def watch_parent(pid):
+    import ctypes
+    k = ctypes.windll.kernel32
+    h = k.OpenProcess(0x00100000, False, pid)                       # SYNCHRONIZE
+    if not h:
+        return
+    k.WaitForSingleObject(h, 0xFFFFFFFF)
+    log("cua so app da tat, dung may chu")
+    SERVER.shutdown()
+
+
 def main():
     global SERVER
     port = int(sys.argv[sys.argv.index("--port") + 1]) if "--port" in sys.argv else 8790
     SERVER = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     log(f"app {PHIEN_BAN} chay o cong {port}")
     threading.Thread(target=UPD.check, daemon=True).start()       # kiểm tra cập nhật nền khi mở app
+    if "--cha" in sys.argv:                                         # cửa sổ app tắt bất thường -> máy chủ tự tắt theo
+        threading.Thread(target=watch_parent, args=(int(sys.argv[sys.argv.index("--cha") + 1]),), daemon=True).start()
     try:
         SERVER.serve_forever()
     finally:

@@ -1,6 +1,6 @@
 'use strict';
 /* Phiên bản AirLabel: tăng số này mỗi lần phát hành (1.0 -> 1.1 -> ...). Hiện cạnh tên và ghi vào meta của gói xuất. */
-const APP_VERSION = '1.0';
+const APP_VERSION = '1.1';
 const IN_APP = !!window.AIRLABEL_APP;                   // đang chạy trong app desktop (máy chủ app_server.py)
 /* ============================== Tiện ích ============================== */
 const $ = s => document.querySelector(s);
@@ -24,7 +24,18 @@ function busy(title, frac = 0, sub = ''){
   $('#busyM').style.width = Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%';
   $('#busyS').textContent = sub;
 }
-const store = {
+/* Cài đặt nhỏ (cấu hình lớp, màu, tùy chọn). App desktop: lưu xuống ổ đĩa (DuLieu\giao_dien.json), máy chủ nạp sẵn vào trang
+   nên đọc vẫn đồng bộ; trình duyệt: localStorage. */
+const store = window.AIRLABEL_APP ? (() => {
+  const m = Object.assign({}, window.AIRLABEL_APP.giao_dien || {});
+  const send = (k, v) => fetch('/api/app/giao_dien/' + encodeURIComponent(k), {method: v == null ? 'DELETE' : 'PUT',
+    headers: {'X-Ban-Gan-Nhan': '1', 'Content-Type': 'text/plain;charset=utf-8'}, body: v == null ? undefined : v, keepalive: v != null && v.length < 60000}).catch(() => {});
+  return {
+    get: k => Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null,
+    set(k, v){ v = String(v); if (m[k] === v) return; m[k] = v; send(k, v); },
+    del(k){ delete m[k]; send(k, null); },
+  };
+})() : {
   get(k){ try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v){ try { localStorage.setItem(k, v); } catch {} },
   del(k){ try { localStorage.removeItem(k); } catch {} },
@@ -763,6 +774,32 @@ function moveCursorDot(cp){
   cursorDot.style.transform = `translate(${cp.x}px, ${cp.y}px)`;
 }
 map.on('mouseout', () => { cursorDot.hidden = true; });
+/* Đang phóng to/thu nhỏ: Leaflet chạy hiệu ứng zoom, tọa độ bản đồ của chuột chưa ổn định nên dot của công cụ vẽ đứng yên
+   tới khi hết zoom (lăn chuột liên tục thì đứng suốt). Trong lúc zoom, dot riêng bám thẳng theo tọa độ màn hình của chuột;
+   zoom xong thì trả lại dot của công cụ vẽ và phát lại vị trí chuột cuối để đường vẽ tạm / điểm dính cập nhật ngay. */
+(() => {
+  const mc = map.getContainer();
+  let zooming = false, last = null, raf = 0;
+  const place = () => { raf = 0; if (zooming && last) { cursorDot.hidden = false; cursorDot.style.transform = `translate(${last.x}px, ${last.y}px)`; } };
+  mc.addEventListener('mousemove', e => {
+    const r = mc.getBoundingClientRect();
+    last = {x: e.clientX - r.left, y: e.clientY - r.top, ev: e};
+    if (zooming && !raf) raf = requestAnimationFrame(place);
+  }, {passive: true});
+  mc.addEventListener('mouseleave', () => { last = null; if (zooming) cursorDot.hidden = true; });
+  map.on('zoomstart', () => {
+    if (!cur || tool === 'select' && !erase) return;
+    zooming = true; mc.classList.add('al-zooming'); place();
+  });
+  map.on('zoomend', () => {
+    if (!zooming) return;
+    zooming = false; mc.classList.remove('al-zooming');
+    if (!ownDotTool()) cursorDot.hidden = true;
+    if (!last) return;
+    const cp = L.point(last.x, last.y);
+    map.fire('mousemove', {containerPoint: cp, layerPoint: map.containerPointToLayerPoint(cp), latlng: map.containerPointToLatLng(cp), originalEvent: last.ev});
+  });
+})();
 function eraseAt(pt){
   const r = feats.get(erase.id); if (!r) return 0;
   let removed = 0, blocked = false;
@@ -1138,5 +1175,6 @@ setInterval(() => {
 window.addEventListener('beforeunload', e => {
   if (!dirty) return;
   if (saveMode() === 'auto') saveCurrent('tu_dong');   // cố lưu; vẫn hỏi lại vì trình duyệt có thể đóng trước khi lưu xong
+  if (window.AIRLABEL_APP) return;                     // app desktop: cửa sổ app tự hỏi lưu trước khi thoát (window.__alDong)
   e.preventDefault(); e.returnValue = '';
 });

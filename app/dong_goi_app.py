@@ -1,7 +1,7 @@
 """Đóng gói app desktop AirLabel. Chạy bằng Python OSGeo4W (cần PIL để vẽ biểu tượng):
     D:\\LABEL\\bin\\python-qgis-ltr.bat D:\\LABEL\\BanGanNhan\\app\\dong_goi_app.py [thư_mục_ra]
 Kết quả trong <thư_mục_ra> (mặc định D:\\LABEL\\BanGanNhan\\app\\dist):
-    AirLabel_<ver>_CaiDat.zip   bộ cài đầy đủ (runtime Python + app) — giải nén rồi chạy CaiDat.bat
+    AirLabel_CaiDat_<ver>.exe   bộ cài đầy đủ (cửa sổ app AirLabel.exe + runtime Python + app), bấm đúp để cài
     AirLabel_app_<ver>.zip      chỉ phần app — dùng cho tự cập nhật
     latest.json                 phiên bản, ghi chú, mã băm (đặt vào phat_hanh/ của kho GitHub)
 Mã GitHub chỉ đọc lấy từ BanGanNhan\\_bi_mat\\github_token.txt, chỉ chèn vào gói (không nằm trong mã nguồn).
@@ -56,6 +56,46 @@ def make_icon(path):
     big.save(path, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
 
 
+CSC = Path(r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe")
+VO = HERE / "vo"
+WV2_LIBS = ("Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll", "WebView2Loader.dll")
+
+
+def csc(out, srcs, refs, icon, resources=()):
+    args = [str(CSC), "/nologo", "/target:winexe", "/platform:x64", "/optimize+", "/codepage:65001", f"/out:{out}", f"/win32icon:{icon}"]
+    args += [f"/r:{r}" for r in refs] + [f"/resource:{r},{Path(r).name}" for r in resources] + [str(s) for s in srcs]
+    r = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        print(r.stdout, r.stderr); raise SystemExit(f"Biên dịch {out.name} lỗi")
+
+
+def version_cs(path, ver):
+    n = [int(x) for x in re.findall(r"\d+", ver)] + [0, 0, 0, 0]
+    path.write_text("using System.Reflection;\n"
+                    '[assembly: AssemblyTitle("AirLabel")] [assembly: AssemblyProduct("AirLabel")] [assembly: AssemblyCompany("AirLabel")]\n'
+                    f'[assembly: AssemblyFileVersion("{n[0]}.{n[1]}.{n[2]}.0")] [assembly: AssemblyVersion("{n[0]}.{n[1]}.{n[2]}.0")]\n'
+                    f'[assembly: AssemblyInformationalVersion("{ver}")]\n'
+                    f'static class PB {{ public const string V = "{ver}"; }}\n', encoding="utf-8")
+
+
+def build_shell(dst, ver, icon, tmp):
+    """AirLabel.exe (cửa sổ app) + thư viện WebView2 vào dst."""
+    dst.mkdir(parents=True, exist_ok=True)
+    version_cs(tmp / "PhienBan.cs", ver)
+    for n in WV2_LIBS:
+        shutil.copy2(VO / "lib" / n, dst / n)
+    csc(dst / "AirLabel.exe", [VO / "AirLabel.cs", tmp / "PhienBan.cs"],
+        ["System.Windows.Forms.dll", "System.Drawing.dll", dst / "Microsoft.Web.WebView2.Core.dll", dst / "Microsoft.Web.WebView2.WinForms.dll"], icon)
+
+
+def build_setup(out, payload_zip, icon, tmp):
+    """AirLabel_CaiDat_<ver>.exe: bộ cài có giao diện, gói app nằm trong exe."""
+    goi = tmp / "goi.zip"; shutil.copy2(payload_zip, goi)
+    csc(out, [VO / "CaiDat.cs", tmp / "PhienBan.cs"],
+        ["System.Windows.Forms.dll", "System.Drawing.dll", "System.IO.Compression.dll", "System.IO.Compression.FileSystem.dll",
+         "Microsoft.CSharp.dll", "System.Core.dll"], icon, [goi])
+
+
 def app_files(dst, ver):
     dst.mkdir(parents=True)
     subprocess.run([sys.executable, str(TOOL / "airlabel_src" / "build.py")], check=True)
@@ -81,16 +121,22 @@ def main():
     ver = version()
     stage = OUT / f"_stage_{ver}"
     shutil.rmtree(stage, ignore_errors=True); OUT.mkdir(parents=True, exist_ok=True)
-    root = stage / "AirLabel"
+    root = stage / "AirLabel"; tmp = stage / "_bien_dich"; tmp.mkdir(parents=True)
     copy_runtime(root / "runtime")
     app_files(root / "app" / ver, ver)
     (root / "app" / "hien_tai.txt").write_text(ver, encoding="utf-8")
-    shutil.copy2(HERE / "AirLabel.pyw", root / "AirLabel.pyw")
-    shutil.copy2(HERE / "CaiDat.bat", root / "CaiDat.bat")
+    shutil.copy2(HERE / "AirLabel.pyw", root / "AirLabel.pyw")             # để máy đang dùng 1.0 chuyển sang exe
     shutil.copy2(HERE / "HUONG_DAN.txt", root / "HUONG_DAN.txt")
     make_icon(root / "airlabel.ico")
-    full = OUT / f"AirLabel_{ver}_CaiDat.zip"; upd = OUT / f"AirLabel_app_{ver}.zip"
-    zipdir(stage, full)                                      # trong zip: AirLabel\...
+    vo = root / "app" / ver / "vo"                                          # vỏ exe đi theo gói cập nhật
+    build_shell(vo, ver, root / "airlabel.ico", tmp)
+    for f in vo.iterdir():
+        shutil.copy2(f, root / f.name)
+    for old in OUT.glob("AirLabel_*"):
+        old.unlink()
+    full = OUT / f"AirLabel_CaiDat_{ver}.exe"; upd = OUT / f"AirLabel_app_{ver}.zip"
+    zipdir(root, tmp / "goi_cai.zip")                        # nội dung thư mục cài, nhúng vào bộ cài exe
+    build_setup(full, tmp / "goi_cai.zip", root / "airlabel.ico", tmp)
     zipdir(root / "app" / ver, upd)                          # gói cập nhật: nội dung thư mục app\<ver>\
     notes = json.loads(NOTES.read_text(encoding="utf-8")).get(ver, []) if NOTES.is_file() else []
     data = upd.read_bytes()
