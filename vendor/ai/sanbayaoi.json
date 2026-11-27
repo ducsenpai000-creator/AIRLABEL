@@ -1,17 +1,17 @@
 {
  "ten": "Vùng sân bay DeepLabV3+",
- "phien_ban": "2",
+ "phien_ban": "3",
  "kien_truc": "DeepLabV3+ ResNet50, nhìn cả ảnh 512 px",
- "file": "sanbay_aoi_dlv3p_v2.onnx",
- "sha256": "8c6f019a59dc4221787c13b8e0d0a9febeae5e79fb52ac209f7380c92c0e5e54",
+ "file": "sanbay_aoi_dlv3p_v3.onnx",
+ "sha256": "9aaed3ce75c3b9b8f032f5f1a1125f1389677407203011a7172b47dbe65e63b8",
  "kich_thuoc": 53348424,
  "o": 512,
  "nguong": 0.5,
- "so_anh_hoc": 340,
- "nguon_hoc": "Nhãn OpenStreetMap aeroway=aerodrome (ODbL) trên ảnh USGS NAIP (public domain) và IGN BD ORTHO (Licence Ouverte 2.0); bỏ các sân bay chỉ vẽ dải đường băng để học cả khu phức hợp",
+ "so_anh_hoc": 894,
+ "nguon_hoc": "Nhãn OpenStreetMap aeroway=aerodrome mở rộng thêm nhà ga, nhà chứa, sân đỗ, bãi xe OSM sát sân bay (ODbL) trên ảnh USGS NAIP (public domain) và IGN BD ORTHO (Licence Ouverte 2.0); thêm 618 ảnh đặt tâm ở khu nhà ga, bãi xe; bỏ các sân bay chỉ vẽ dải đường băng",
  "chi_so": {
-  "iou": 0.61,
-  "phu_duong_bang_du_an": 0.97
+  "iou": 0.77,
+  "phu_duong_bang_du_an": 0.98
  },
  "mac_dinh": true,
  "thu_tu": 1,

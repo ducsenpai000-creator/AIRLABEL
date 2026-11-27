@@ -28,5 +28,10 @@
   "AI tự nhận độ phân giải: ảnh chi tiết hơn hoặc thô hơn ảnh model đã học được đưa về đúng tỉ lệ khi vẽ (đo theo bề rộng đường băng, hoặc theo file), nhãn vẫn nằm trên lưới pixel gốc.",
   "QC: diện tích tối thiểu của lớp quy theo độ phân giải ảnh để giữ đúng diện tích mặt đất; báo lỗi khi hệ tọa độ của ảnh chưa có định nghĩa (gói sẽ thiếu .prj).",
   "Bảng Lớp hiển thị tự thu gọn khi bấm ra ngoài; bấm lên bản đồ lúc đó chỉ thu gọn, không vẽ nhầm điểm."
+ ],
+ "1.3.1": [
+  "Model ranh giới sân bay mới (DeepLabV3+ bản 3): ôm cả khu phức hợp tốt hơn, nhất là nhà ga, bãi xe, sân đỗ và dãy nhà chứa ở rìa sân bay (bản trước hay cắt ngang nhà ga và bỏ bãi xe).",
+  "Học thêm 618 sân bay có nhà ga, ảnh đặt tâm ở khu nhà ga và bãi xe; nhãn gộp nhà ga, nhà chứa, sân đỗ, bãi xe sát sân bay. IoU kiểm định 0,67 → 0,77; thử trên 12 ảnh dự án chưa dùng để học.",
+  "App tự tải model mới (khoảng 53 MB) một lần ở lần mở đầu sau khi cập nhật."
  ]
 }

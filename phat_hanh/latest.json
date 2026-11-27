@@ -1,23 +1,12 @@
 {
- "phien_ban": "1.3",
+ "phien_ban": "1.3.1",
  "ghi_chu": [
-  "Đọc đủ hệ tọa độ Việt Nam: VN-2000 (độ, UTM 48N/49N, các múi 3° theo kinh tuyến tỉnh), Hà Nội 1972, Indian 1960 và mọi múi UTM WGS 84. Đọc được cả GeoTIFF tự định nghĩa hệ (không có mã EPSG).",
-  "Gói xuất luôn giữ đúng hệ tọa độ của ảnh: ảnh gốc giữ nguyên, mọi lớp có file .prj, mask cùng hệ với ảnh; đã thử 14 hệ tọa độ, chồng trong QGIS lệch 0 m.",
-  "Mục Ảnh này hiện đủ thông số đọc từ file: hệ tọa độ, độ phân giải (m/pixel), phạm vi, góc trên trái, góc xoay, tâm ảnh; danh sách ảnh ghi thêm m/px.",
-  "AI tự nhận độ phân giải: ảnh chi tiết hơn hoặc thô hơn ảnh model đã học được đưa về đúng tỉ lệ khi vẽ (đo theo bề rộng đường băng, hoặc theo file), nhãn vẫn nằm trên lưới pixel gốc.",
-  "QC: diện tích tối thiểu của lớp quy theo độ phân giải ảnh để giữ đúng diện tích mặt đất; báo lỗi khi hệ tọa độ của ảnh chưa có định nghĩa (gói sẽ thiếu .prj).",
-  "Bảng Lớp hiển thị tự thu gọn khi bấm ra ngoài; bấm lên bản đồ lúc đó chỉ thu gọn, không vẽ nhầm điểm.",
-  "(Từ bản 1.2) AI vẽ sẵn 5 lớp cơ bản ngay trong app (tab Model): ranh giới sân bay, đường băng, đường lăn, đường giao thông, bãi đỗ máy bay. Chạy bằng GPU của máy (WebGPU), không có thì CPU.",
-  "(Từ bản 1.2) Ranh giới sân bay (AOI) do model riêng khoanh cả khu phức hợp: đường băng, nhà ga, sân đỗ, nhà chứa, bãi xe. Ghép thêm dải quanh đường băng nên sân bay nhỏ cũng không sót. Có 2 model ranh giới để chọn và so (ô Ranh giới).",
-  "(Từ bản 1.2) Ranh giới AI vẽ tối đa 20 nút cho nhẹ máy; khi chốt ảnh, ranh giới quá 20 nút sẽ được nhắc bớt nút.",
-  "(Từ bản 1.2) SAM 2.1 trong app (phím A): bấm lên đối tượng để AI tách mép, Enter để nhận; dùng để sửa nhanh chỗ AI vẽ sai.",
-  "(Từ bản 1.2) Xóa ảnh nhanh ở cột trái: bấm ✕ là xóa (có Hoàn tác), tick hoặc Ctrl/Shift + bấm để chọn nhiều ảnh, phím Delete, chọn nhanh ảnh chưa có nhãn.",
-  "(Từ bản 1.2) Nút Aa (phím N) hiện tên lớp trên từng vùng.",
-  "(Từ bản 1.2) Bỏ tab Train; phần xuất chỉ còn Quy trình V2 (bỏ bộ 5 lớp cũ và tọa độ pixel kiểu cũ).",
-  "(Từ bản 1.2) Lần đầu mở bản này app tự tải model AI (khoảng 270 MB) một lần, các lần cập nhật sau không tải lại."
+  "Model ranh giới sân bay mới (DeepLabV3+ bản 3): ôm cả khu phức hợp tốt hơn, nhất là nhà ga, bãi xe, sân đỗ và dãy nhà chứa ở rìa sân bay (bản trước hay cắt ngang nhà ga và bỏ bãi xe).",
+  "Học thêm 618 sân bay có nhà ga, ảnh đặt tâm ở khu nhà ga và bãi xe; nhãn gộp nhà ga, nhà chứa, sân đỗ, bãi xe sát sân bay. IoU kiểm định 0,67 → 0,77; thử trên 12 ảnh dự án chưa dùng để học.",
+  "App tự tải model mới (khoảng 53 MB) một lần ở lần mở đầu sau khi cập nhật."
  ],
- "tep": "phat_hanh/AirLabel_app_1.3.zip",
- "sha256": "f17a43c8f3037555f0825ac9f1eb95759b1256eb64f35349922e7c85e5098404",
- "kich_thuoc": 8151794,
- "bo_cai": "phat_hanh/AirLabel_CaiDat_1.3.exe"
+ "tep": "phat_hanh/AirLabel_app_1.3.1.zip",
+ "sha256": "3fd361dcff098275485a7fad99cccb03e27ca73588e2ac4d293804c8d0ea94b6",
+ "kich_thuoc": 8151849,
+ "bo_cai": "phat_hanh/AirLabel_CaiDat_1.3.1.exe"
 }
