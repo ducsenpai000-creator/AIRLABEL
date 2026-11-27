@@ -1,0 +1,21 @@
+{
+ "ten": "Vùng sân bay U-Net",
+ "phien_ban": "2",
+ "kien_truc": "U-Net ResNet34, nhìn cả ảnh 512 px",
+ "file": "sanbay_aoi_unet_v2.onnx",
+ "sha256": "cd2f20b935889b15fbd9565df5b672800be93256405a61a40b57dd73b76f8be5",
+ "kich_thuoc": 48895780,
+ "o": 512,
+ "nguong": 0.5,
+ "so_anh_hoc": 340,
+ "nguon_hoc": "Nhãn OpenStreetMap aeroway=aerodrome (ODbL) trên ảnh USGS NAIP (public domain) và IGN BD ORTHO (Licence Ouverte 2.0); bỏ các sân bay chỉ vẽ dải đường băng để học cả khu phức hợp",
+ "chi_so": {
+  "iou": 0.627,
+  "phu_duong_bang_du_an": 0.89
+ },
+ "mac_dinh": false,
+ "thu_tu": 2,
+ "gian_px": 1.2,
+ "dien_tich_min": 0.004,
+ "nut_toi_da": 20
+}

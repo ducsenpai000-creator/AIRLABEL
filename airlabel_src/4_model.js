@@ -3,7 +3,8 @@ const onnx = {session: null, name: '', inName: '', outName: '', channels: 0, out
 if (LIBS.ort) {
   try {
     ort.env.wasm.wasmPaths = new URL('vendor/', location.href).href;
-    ort.env.wasm.numThreads = 1;
+    // App desktop gửi header cách ly trang nên chạy được nhiều luồng; trang web thường thì 1 luồng.
+    ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1)) : 1;
     ort.env.wasm.simd = true;
   } catch {}
 }
@@ -83,7 +84,7 @@ async function runOnnx(){
   } catch (err) { busy(null); toast('Chạy model lỗi: ' + (err.message || err), 'bad', 8000); }
 }
 /* Bản đồ mã lớp → polygon từng lớp (d3-contour), giảm nút, bỏ mảnh nhỏ. */
-function polygonizeInto(cmap, W, H, src, note){
+function polygonizeInto(cmap, W, H, src, note, minArea = 0, tol = 1.0){
   if (!LIBS.contour) { toast('Thiếu thư viện tách đường viền.', 'bad'); return 0; }
   const nums = [...new Set(cmap)].filter(v => v && clsByNum(v));
   const before = [], vals = new Float32Array(W * H);
@@ -93,8 +94,8 @@ function polygonizeInto(cmap, W, H, src, note){
     for (let i = 0; i < vals.length; i++) vals[i] = cmap[i] === num ? 1 : 0;
     const mp = d3.contours().size([W, H]).smooth(false).thresholds([0.5])(vals)[0];
     (mp?.coordinates || []).forEach(poly => {
-      const rings = poly.map(r => { const s = L.LineUtil.simplify(r.map(([x, y]) => L.point(x, y)), 1.0).map(p => [p.x, p.y]); return closeRing(s); }).filter(r => r.length >= 4);
-      if (!rings.length || polyArea(rings) < Math.max(c.min || 0, 6)) return;
+      const rings = poly.map(r => { const s = L.LineUtil.simplify(r.map(([x, y]) => L.point(x, y)), tol).map(p => [p.x, p.y]); return closeRing(s); }).filter(r => r.length >= 4);
+      if (!rings.length || polyArea(rings) < Math.max(c.min || 0, 6, minArea)) return;
       const fid = nextFid(); before.push({fid, rec: null});
       register({fid, cls: num, geom: {type: 'Polygon', coordinates: rings}, src, note});
       made++;
@@ -196,76 +197,6 @@ async function runAiPrelabel(){
     toast(n ? `AI vẽ sẵn ${n} vùng trong ${nf1.format(j.giay || 0)} giây${j.thiet_bi ? ` (${j.thiet_bi})` : ''}${sam ? `, SAM chỉnh mép ${j.sam_sua} mảnh` : ''}. Rà lại từng vùng.${skipped ? ` Bỏ ${skipped} vùng không khớp bộ lớp.` : ''}` : 'AI không tìm thấy vùng nào.', n ? 'ok' : 'warn', 9000);
   } catch (err) { busy(null); toast('AI vẽ sẵn lỗi: ' + (err.message || err), 'bad', 9000); }
 }
-/* ===== Học lại từ ảnh đã chốt: ảnh chốt (QC đạt) được gửi vào kho học lại của máy chủ; sửa sau khi chốt thì rút ra.
-   Bấm "Học lại" để train U-Net trên cả kho; model mới (unet_hoclai_*.pth) dùng ngay cho AI vẽ sẵn. ===== */
-async function hocPack(img){
-  const canvas = img === cur && curPixels ? curPixels.canvas : await pixelsOf(img);
-  const recs = img === cur ? [...feats.values()].map(serialize) : (img.feats || []);
-  const {mask} = buildMasks(img, recs), W = img.w, H = img.h;
-  const mc = document.createElement('canvas'); mc.width = W; mc.height = H;
-  const id = new ImageData(W, H), d = id.data;
-  for (let i = 0, j = 0; i < mask.length; i++, j += 4) { d[j] = d[j + 1] = d[j + 2] = mask[i]; d[j + 3] = 255; }
-  mc.getContext('2d').putImageData(id, 0, 0);
-  const codes = {}; cfg.classes.forEach(c => { codes[c.num] = c.code; }); codes[nenNum()] = 'VungNen';
-  const meta = {id: img.id, bo_lop: cfg.preset, codes, nen: nenNum(), ignore: cfg.ignore ?? null,
-    bbox: cfg.classes.filter(c => c.geom === 'bbox').map(c => c.code), chot_luc: img.finalized, nguoi_gan: prefs.nv || null};
-  const z = new JSZip();
-  z.file('anh.png', await canvasBlob(canvas)); z.file('mask.png', await canvasBlob(mc)); z.file('meta.json', JSON.stringify(meta));
-  return z.generateAsync({type: 'blob'});
-}
-async function hocSend(img, quiet){
-  if (!server || !img || img.status !== 'Cho_KD1') return false;
-  try {
-    const r = await fetch('/api/al/hoc/anh?id=' + encodeURIComponent(img.id), {method: 'POST', headers: {'X-Ban-Gan-Nhan': '1'}, body: await hocPack(img)});
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.loi || 'máy chủ từ chối');
-    hocLast = j; renderHoc();
-    if (!quiet) toast(`Đã đưa ${img.id} vào kho học lại (${j.so_anh} ảnh đã chốt).`, 'ok');
-    return true;
-  } catch (err) { if (!quiet) toast('Không gửi được ảnh vào kho học lại: ' + (err.message || err), 'warn', 7000); return false; }
-}
-function hocRemove(id){
-  if (!server) return;
-  fetch('/api/al/hoc/xoa?id=' + encodeURIComponent(id), {method: 'POST', headers: {'X-Ban-Gan-Nhan': '1'}})
-    .then(r => r.json()).then(j => { hocLast = j; renderHoc(); }).catch(() => {});
-}
-let hocLast = null, hocTimer = null;
-async function hocPoll(){
-  clearTimeout(hocTimer);
-  if (!server) return;
-  try { hocLast = await (await fetch('/api/al/hoc', {cache: 'no-store'})).json(); } catch { return; }
-  renderHoc();
-  if (hocLast.dang_chay) hocTimer = setTimeout(hocPoll, 3000);
-  else if (hocLast.ket_qua && hocLast.ket_qua.model && !hocLast._bao) {
-    hocLast._bao = true;
-    server.models = hocLast.models || server.models; renderModel();
-    $('#aiSel').value = hocLast.ket_qua.model;
-    toast(`Học lại xong: ${hocLast.ket_qua.model} (${hocLast.ket_qua.so_anh} ảnh, lớp ${hocLast.ket_qua.lop.join(', ')}). Đã chọn sẵn cho AI vẽ sẵn.`, 'ok', 10000);
-  }
-}
-function renderHoc(){
-  const box = $('#hocBox'); if (!box) return;
-  box.hidden = !server || !server.sam_ok;
-  if (box.hidden) return;
-  const h = hocLast || {};
-  const local = [...images.values()].filter(i => i.status === 'Cho_KD1').length;
-  let t = `Kho học lại: ${h.so_anh ?? '?'} ảnh đã chốt (trình duyệt này có ${local} ảnh đã chốt).`;
-  if (h.dang_chay) t += ` Đang học: bước ${h.buoc || 0}/${h.tong_buoc || '?'}${h.du_lieu ? ' · ' + h.du_lieu : ''}.`;
-  else if (h.loi) t += ` Lần học vừa rồi lỗi: ${h.loi}`;
-  else if (h.ket_qua || h.lan_truoc) { const k = h.ket_qua || h.lan_truoc; t += ` Lần gần nhất: ${k.model}, ${k.so_anh} ảnh, ${Math.round(k.giay / 60)} phút, IoU ${Object.entries(k.iou_tren_anh_train || {}).map(([c, v]) => c + ' ' + v).join(', ')}.`; }
-  $('#hocInfo').textContent = t;
-  $('#hocBar').hidden = !h.dang_chay; $('#hocBar').value = h.tong_buoc ? (h.buoc || 0) / h.tong_buoc : 0;
-  $('#btnHoc').disabled = !!h.dang_chay || !h.so_anh; $('#btnHocDung').hidden = !h.dang_chay;
-}
-async function hocStart(){
-  try {
-    const r = await fetch('/api/al/hoc/train?buoc=' + $('#hocBuoc').value, {method: 'POST', headers: {'X-Ban-Gan-Nhan': '1'}});
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.loi || 'máy chủ từ chối');
-    hocLast = j; renderHoc(); toast('Bắt đầu học lại trên GPU của máy chủ. Vẫn gán nhãn bình thường trong lúc chờ.', 'ok', 7000);
-    hocTimer = setTimeout(hocPoll, 2000);
-  } catch (err) { toast('Không học lại được: ' + (err.message || err), 'bad', 8000); }
-}
 async function uploadPt(file){
   if (!/\.pth?$/i.test(file.name)) { toast('Chỉ nhận file .pt hoặc .pth.', 'warn'); return; }
   busy('Đang tải model lên máy chủ', 0.3, file.name);
@@ -282,15 +213,15 @@ async function uploadPt(file){
 /* Công cụ SAM: kéo khung (hoặc bấm một điểm) trên bản đồ. */
 const samDraw = {start: null, rect: null};
 function samReset(){ samDraw.start = null; if (samDraw.rect) { map.removeLayer(samDraw.rect); samDraw.rect = null; } }
-map.on('mousedown', e => { if (tool !== 'sam' || e.originalEvent.button !== 0) return; samDraw.start = llPix(e.latlng); });
+map.on('mousedown', e => { if (tool !== 'sam' || samLocalOk() || e.originalEvent.button !== 0) return; samDraw.start = llPix(e.latlng); });
 map.on('mousemove', e => {
-  if (tool !== 'sam' || !samDraw.start) return;
+  if (tool !== 'sam' || samLocalOk() || !samDraw.start) return;
   const p = llPix(e.latlng), a = samDraw.start;
   const b = [[-Math.min(a[1], p[1]), Math.min(a[0], p[0])], [-Math.max(a[1], p[1]), Math.max(a[0], p[0])]];
   if (samDraw.rect) samDraw.rect.setBounds(b); else samDraw.rect = L.rectangle(b, {snapIgnore: true, pmIgnore: true, color: '#f97316', weight: 1.5, dashArray: '5 4', fillOpacity: 0.08, interactive: false, ...(drawRenderer ? {renderer: drawRenderer} : {})}).addTo(map);
 });
 map.on('mouseup', e => {
-  if (tool !== 'sam' || !samDraw.start) return;
+  if (tool !== 'sam' || samLocalOk() || !samDraw.start) return;
   const a = samDraw.start, p = llPix(e.latlng);
   samReset();
   const small = Math.abs(a[0] - p[0]) < 4 && Math.abs(a[1] - p[1]) < 4;

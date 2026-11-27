@@ -1,6 +1,6 @@
 'use strict';
 /* Phiên bản AirLabel: tăng số này mỗi lần phát hành (1.0 -> 1.1 -> ...). Hiện cạnh tên và ghi vào meta của gói xuất. */
-const APP_VERSION = '1.1';
+const APP_VERSION = '1.3';
 const IN_APP = !!window.AIRLABEL_APP;                   // đang chạy trong app desktop (máy chủ app_server.py)
 /* ============================== Tiện ích ============================== */
 const $ = s => document.querySelector(s);
@@ -15,6 +15,14 @@ function toast(msg, kind = '', ms = 4000){
   if (kind) d.className = kind;
   d.textContent = msg;
   $('#toast').appendChild(d);
+  setTimeout(() => d.remove(), ms);
+}
+function toastAction(msg, label, fn, ms = 10000){        // thông báo kèm một nút (vd Hoàn tác)
+  const d = document.createElement('div'); d.className = 'act';
+  const t = document.createElement('span'); t.textContent = msg;
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+  b.addEventListener('click', () => { d.remove(); fn(); }, {once: true});
+  d.append(t, b); $('#toast').appendChild(d);
   setTimeout(() => d.remove(), ms);
 }
 function busy(title, frac = 0, sub = ''){
@@ -119,12 +127,6 @@ const PRESETS = {
     Cl(26, 'XeTang', 'Xe tăng', 'C', 'bbox', 'khong', 4, '#7f7f00', 1, 4),
     Cl(27, 'VungChuaXacDinh', 'Vùng chưa xác định (Ignore)', 'Đặc biệt', 'polygon', 'khong', 9, '#000000', 0, 0),
   ]},
-  old5: {name: 'Sân bay 5 lớp (bản cũ)', zone: false, ignore: 4, nen: 5, classes: [
-    Cl(1, 'DuongBang', 'Đường băng', 'A', 'polygon', 'khong', 2, '#e5484d', 0, 60),
-    Cl(2, 'DuongLan', 'Đường lăn', 'A', 'polygon', 'khong', 2, '#30a46c', 0, 30),
-    Cl(3, 'DuongGiaoThong', 'Đường giao thông', 'A', 'polygon', 'khong', 2, '#3b82f6', 0, 20),
-    Cl(4, 'VungChuaXacDinh', 'Vùng chưa xác định', 'A', 'polygon', 'khong', 2, '#a855f7', 0, 0),
-  ]},
   custom: {name: 'Tự tạo', zone: false, ignore: null, nen: null, classes: [
     Cl(1, 'Lop1', 'Lớp 1', 'A', 'polygon', 'khong', 2, '#0d9488', 0, 20),
   ]},
@@ -134,6 +136,7 @@ let cfg = (() => {
   try {
     const c = JSON.parse(store.get('airlabel.cfg') || 'null');
     if (c && c.preset === 'v2' && c.ver !== PRESETS.v2.ver) return {preset: 'v2', ...structuredClone(PRESETS.v2), zone: c.zone ?? true};
+    if (c && (c.preset === 'old5' || c.base === 'old5')) return {preset: 'v2', ...structuredClone(PRESETS.v2)};   // bộ 5 lớp cũ đã bỏ (1.2)
     if (c && Array.isArray(c.classes)) return c;
   } catch {}
   return {preset: 'v2', ...structuredClone(PRESETS.v2)};
@@ -149,6 +152,7 @@ const prefs = Object.assign({nodes: true, snap: 4, fill: 0.35, theme: 'auto', an
   fmtV2: true, fmtSubmit: false, fmtCoco: false, fmtYolo: false, scope: 'cur', dest: 'zip'},
   (() => { try { return JSON.parse(store.get('airlabel.prefs') || '{}'); } catch { return {}; } })());
 const savePrefs = () => store.set('airlabel.prefs', JSON.stringify(prefs));
+if (prefs.coord !== 'fake') prefs.coord = 'fake';      // tọa độ pixel kiểu mẫu AIR_0042 (quy trình cũ) đã bỏ ở 1.2
 
 /* ============================== Trạng thái ảnh ============================== */
 const images = new Map();          // id -> img
@@ -203,15 +207,14 @@ async function decodeImage(blob, name){
     try {
       const fd = im.fileDirectory;
       if (fd.ModelTiepoint || fd.ModelTransformation) {
-        const gk = im.getGeoKeys() || {};
-        let epsg = gk.ProjectedCSTypeGeoKey || gk.GeographicTypeGeoKey || null;
-        if (epsg === 32767) epsg = null;
+        // mã EPSG chuẩn, hoặc hệ tự định nghĩa trong file (đọc tham số, giữ khóa GeoKey gốc để mask xuất cùng hệ)
+        const he = heTuGeoTiff(fd), epsg = he.epsg ?? null, them = {...(he.tuy ? {tuy: he.tuy} : {}), ...(he.gk_raw ? {gk_raw: he.gk_raw} : {})};
         if (fd.ModelTransformation) {                    // ảnh có xoay: đọc thẳng ma trận 4×4
           const m = fd.ModelTransformation;
-          geo = {epsg, ox: m[3], oy: m[7], rx: m[0], ry: m[5], gt: [m[3], m[0], m[1], m[7], m[4], m[5]], src: 'tif'};
+          geo = {epsg, ox: m[3], oy: m[7], rx: m[0], ry: m[5], gt: [m[3], m[0], m[1], m[7], m[4], m[5]], src: 'tif', ...them};
         } else {
           const [ox, oy] = im.getOrigin(), [rx, ry] = im.getResolution();
-          geo = {epsg, ox, oy, rx, ry, src: 'tif'};
+          geo = {epsg, ox, oy, rx, ry, src: 'tif', ...them};
         }
       }
     } catch { geo = null; }
@@ -229,15 +232,14 @@ const canvasBlob = (canvas, type = 'image/png', q) => new Promise((res, rej) => 
 function exportGeo(img){
   if (img.geo && img.geo.epsg) {
     // Đổi hệ tọa độ khi xuất (Cài đặt → Hệ tọa độ xuất): giữ lưới pixel, chỉ tính lại geotransform trong hệ mới.
-    const to = +prefs.outCrs || 0, from = +img.geo.epsg;
-    if (to && to !== from && crsDef(from) && crsDef(to)) {
+    const to = +prefs.outCrs || 0, from = img.geo.epsg;
+    if (to && String(to) !== String(from) && heDoiDuoc(from) && heDoiDuoc(to)) {
       const r = reprojectGT(gtOf(img.geo), img.w, img.h, from, to);
       if (r) return {epsg: to, gt: r.gt, src: 'reproj', from, srcKind: img.geo.src, maxErrM: r.maxErrM};
     }
     return img.geo;
   }
   if (img.geo && !img.geo.epsg) return {...img.geo, epsg: null};
-  if (prefs.coord === 'pixel') return {epsg: 4326, ox: 0, oy: 0, rx: 1, ry: -1, src: 'pixel'};
   const digits = (img.id.match(/\d+/g) || []).join('');
   let n = digits ? parseInt(digits.slice(-6), 10) : 0;
   if (!digits) for (const ch of img.id) n = (n * 31 + ch.charCodeAt(0)) % 90000;
@@ -875,7 +877,8 @@ function setTool(t, opt = {}){
     if (!LIBS.clip) { toast('Thiếu thư viện cắt vùng.', 'bad'); return; }
     holeTarget = ids[0];
   } else holeTarget = null;
-  if (t === 'sam' && !server?.models?.length) { toast('Cần mở trang qua máy chủ và có model SAM (.pt).', 'warn'); return; }
+  if (t === 'sam' && !samLocalOk() && !server?.models?.length) { toast(IN_APP ? 'SAM chưa sẵn sàng: model đang tải hoặc chưa có (xem tab Model).' : 'Cần mở trang qua máy chủ và có model SAM (.pt).', 'warn'); return; }
+  if (tool === 'sam' && t !== 'sam') samClear(false);
   stopEdit();
   if (LIBS.pm) map.pm.disableDraw();
   rboxReset(); samReset();
@@ -889,10 +892,11 @@ function setTool(t, opt = {}){
     map.pm.enableDraw('Polygon', {continueDrawing: t !== 'hole', snappable: prefs.snap > 0, snapDistance: prefs.snap || 1, tooltips: false, cursorMarker: true,
       pathOptions: style, templineStyle: {color: line, weight: 1.2, ...R}, hintlineStyle: {color: line, dashArray: [4, 4], weight: 1.2, ...R}});
   if (t === 'rect') map.pm.enableDraw('Rectangle', {continueDrawing: true, tooltips: false, cursorMarker: true, pathOptions: style});
-  map.dragging[t === 'sam' ? 'disable' : 'enable']();
+  map.dragging[t === 'sam' && !samLocalOk() ? 'disable' : 'enable']();
+  map.boxZoom[t === 'sam' ? 'disable' : 'enable']();
   if (t === 'select' && selected.size === 1 && prefs.nodes) startEdit([...selected][0]);
   updateCursorMode();
-  renderMode();
+  renderMode(); if (t === 'sam') samHint();
 }
 map.on('pm:create', e => {
   const layer = e.layer;
@@ -1107,13 +1111,12 @@ function changed(){
   dirty = true;
   if (cur.status !== 'Dang_gan') {
     cur.history.push({t: nowISO(), su_kien: 'sua_sau_chot', truoc: cur.status});
-    if (cur.status === 'Cho_KD1' && typeof hocRemove === 'function') hocRemove(cur.id);   // nhãn chưa chắc nữa: rút khỏi kho học lại
     cur.status = 'Dang_gan'; cur.qc = null;
     toast('Ảnh đã chốt vừa bị sửa: trạng thái về Đang gán, cần chốt lại.', 'warn');
   }
   cur.qc = cur.qc ? {...cur.qc, cu: true} : null;
   markDirty();
-  renderClasses(); renderImages(); renderHeader(); renderQCBadge(); scheduleMask(); scheduleList(); snapInvalidate();
+  renderClasses(); renderImages(); renderHeader(); renderQCBadge(); scheduleMask(); scheduleList(); snapInvalidate(); scheduleNames();
 }
 /* ===== Lưu: tự lưu theo chu kỳ (mặc định 60 giây, người dùng chọn) hoặc lưu thủ công (Ctrl+S / nút Lưu).
    Chuyển ảnh, chốt ảnh, xuất gói luôn lưu trước. Đóng trang khi còn thay đổi chưa lưu thì trình duyệt hỏi lại. ===== */

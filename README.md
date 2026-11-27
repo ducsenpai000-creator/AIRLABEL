@@ -17,10 +17,13 @@ Công cụ gán nhãn ảnh vệ tinh sân bay theo Quy trình V2 (26 lớp, bbo
 | `app/vo/` | Cửa sổ app `AirLabel.cs` (C#, WebView2) và bộ cài `CaiDat.cs`; `lib/` là thư viện WebView2 SDK của Microsoft |
 | `vendor/`, `mau/` | Thư viện JS và ảnh mẫu dùng trong app |
 | `phat_hanh/` | Bản phát hành: `latest.json` (app đọc để biết bản mới), gói cập nhật và bộ cài |
-| `goi_ai/`, `ai_*.py`, `sam_*.py` | AI gán trước / học lại (chạy trên máy có GPU, chưa có trong app) |
+| `vendor/ai/*.json` | Mô tả model AI đi kèm app (tên file, mã băm, kích thước); file .onnx nằm ở `phat_hanh/ai/` |
+| `phat_hanh/ai/` | Model ONNX: vẽ sẵn 5 lớp (`sanbay5_*.onnx`) và SAM 2.1-S (`sam2s_*.onnx`). App để ở `%LOCALAPPDATA%\AirLabel\ai\`, dùng chung mọi phiên bản; thiếu thì tự tải nền khi mở app |
+| `goi_ai/`, `ai_*.py`, `sam_*.py` | Công cụ AI cũ chạy bằng Python + GPU (ngoài app) |
 
 ## Phát hành bản mới (vd 1.1)
 1. Sửa `APP_VERSION` trong `airlabel_src/1_core.js`.
 2. Thêm ghi chú cho bản đó vào `app/ghi_chu_phien_ban.json`.
 3. Chạy `python app/dong_goi_app.py` (cần file token đọc trong `_bi_mat/`, không đưa lên repo; biên dịch exe bằng csc của .NET Framework 4.x có sẵn trong Windows).
-4. Thay nội dung `phat_hanh/` bằng 3 file trong `app/dist/`, commit và push. Các máy đang dùng sẽ được hỏi cập nhật ở lần mở app kế tiếp.
+4. Bộ cài trong `app/dist/` nhúng sẵn model (~265 MB, vượt giới hạn 100 MB/tệp của GitHub): bản đưa lên GitHub đóng gói riêng bằng `python app/dong_goi_app.py <thư_mục> --khong_model` (app tự tải model ở lần mở đầu). Thay 3 file bản cũ trong `phat_hanh/` bằng 3 file bản nhẹ đó (giữ nguyên `phat_hanh/ai/`), commit và push. Ghi chú trong `latest.json` tự gộp mọi bản chưa phát hành.
+   Đổi model AI: đặt file .onnx tên mới (vd `sanbay5_v2.onnx`) vào `phat_hanh/ai/`, sửa `vendor/ai/<model>.json` (file, sha256, kich_thuoc) rồi đóng gói lại; máy đang dùng tự tải model mới ở lần mở app sau bản cập nhật. Các máy đang dùng sẽ được hỏi cập nhật ở lần mở app kế tiếp.

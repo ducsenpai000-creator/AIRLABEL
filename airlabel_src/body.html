@@ -29,7 +29,13 @@
         <input type="file" id="inDir" webkitdirectory multiple hidden>
         <div class="drop" id="dropHint">Kéo thả ảnh TIF, PNG, JPG hoặc gói ảnh + nhãn (.zip) từ File Explorer vào đây hoặc vào bản đồ</div>
       </div>
-      <div class="scroll"><ul class="imgs" id="imgList"></ul></div>
+      <div class="selbar" id="imgSelBar" hidden>
+        <label class="selall"><input type="checkbox" id="imgSelAll"><span id="imgSelN">Chọn tất cả</span></label>
+        <select id="imgSelQuick" aria-label="Chọn nhanh theo loại" title="Chọn nhanh theo loại"><option value="">Chọn theo…</option><option value="empty">Ảnh chưa có nhãn</option><option value="todo">Ảnh chưa chốt</option><option value="final">Ảnh đã chốt</option></select>
+        <button class="btn danger sm" type="button" id="btnSelDel" hidden>Xóa</button>
+        <button class="btn ghost sm" type="button" id="btnSelNone" hidden title="Bỏ chọn (Esc)">Bỏ chọn</button>
+      </div>
+      <div class="scroll"><ul class="imgs" id="imgList" tabindex="0" aria-label="Danh sách ảnh. Ctrl hoặc Shift + bấm để chọn nhiều, Delete để xóa, Ctrl+A chọn tất cả"></ul></div>
       <div class="sec" style="border-top:1px solid var(--line-2)">
         <div class="row"><span class="hint grow" id="imgStats">0 ảnh</span>
           <button class="btn ghost" id="btnPrev" type="button" title="Ảnh trước ([)">‹</button>
@@ -46,12 +52,13 @@
         <button type="button" data-tool="rbox" title="Khung xoay cho máy bay, xe: bấm 2 điểm theo một cạnh rồi kéo bề rộng (B)" aria-label="Khung xoay"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 3l14 6-4 10L3 13z"/></svg><span class="k">B</span></button>
         <button type="button" data-tool="sanbay" title="Vẽ ranh giới sân bay (S)" aria-label="Ranh giới sân bay"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="3 2.5" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l8-4 10 5-2 12-14-2z"/></svg><span class="k">S</span></button>
         <button type="button" data-tool="hole" title="Khoét lỗ vùng đang chọn (K)" aria-label="Khoét lỗ"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M9 9h6v6H9z" fill="currentColor"/></svg><span class="k">K</span></button>
-        <button type="button" data-tool="sam" title="SAM: vẽ khung quanh đối tượng, máy chủ tách mép (A)" aria-label="SAM" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M4 9V4"/><path d="M12 8l1.2 2.8L16 12l-2.8 1.2L12 16l-1.2-2.8L8 12l2.8-1.2z" fill="currentColor"/></svg><span class="k">A</span></button>
+        <button type="button" data-tool="sam" title="SAM: bấm lên đối tượng để AI tách mép, Enter để nhận (A)" aria-label="SAM" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M4 9V4"/><path d="M12 8l1.2 2.8L16 12l-2.8 1.2L12 16l-1.2-2.8L8 12l2.8-1.2z" fill="currentColor"/></svg><span class="k">A</span></button>
         <hr>
         <button type="button" data-act="nodes" title="Hiện nút để kéo sửa khi chọn một vùng (E)" aria-label="Hiện nút"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 18L9 6l10 4-4 9z"/><circle cx="5" cy="18" r="2" fill="currentColor"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="19" cy="10" r="2" fill="currentColor"/><circle cx="15" cy="19" r="2" fill="currentColor"/></svg><span class="k">E</span></button>
         <button type="button" data-act="undo" title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
         <button type="button" data-act="redo" title="Làm lại (Ctrl+Y hoặc Ctrl+Shift+Z)" aria-label="Làm lại"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
         <button type="button" data-act="fit" title="Xem toàn ảnh (F)" aria-label="Xem toàn ảnh"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span class="k">F</span></button>
+        <button type="button" data-act="names" title="Hiện tên nhãn trên từng vùng (N)" aria-label="Hiện tên nhãn" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19l5-14 5 14M5 14h6"/><path d="M15.5 12.5a3 3 0 1 1 0 4.5M18.5 11v8"/></svg><span class="k">N</span></button>
       </div>
       <section class="layers" id="layers" aria-label="Lớp hiển thị">
         <button class="ly-head" id="lyHead" type="button" aria-expanded="true" aria-controls="lyBody">
@@ -104,7 +111,6 @@
         <button type="button" role="tab" data-tab="cls" aria-selected="false">Lớp</button>
         <button type="button" role="tab" data-tab="qc" aria-selected="false">Chốt ảnh<span class="badge" id="qcBadge" hidden></span></button>
         <button type="button" role="tab" data-tab="model" aria-selected="false">Model</button>
-        <button type="button" role="tab" data-tab="train" aria-selected="false">Train</button>
         <button type="button" role="tab" data-tab="out" aria-selected="false">Xuất</button>
         <button type="button" role="tab" data-tab="set" aria-selected="false">Cài đặt</button>
       </nav>
@@ -178,6 +184,26 @@
         </section>
 
         <section class="panel" data-panel="model">
+          <div class="sec" id="aicsSec">
+            <h3>AI vẽ sẵn 5 lớp cơ bản</h3>
+            <p class="hint" id="aicsNo">Bản này chưa có model AI đi kèm (chỉ có trong app desktop).</p>
+            <div id="aicsBox" hidden>
+              <label class="aics-model" id="aicsModelRow" hidden>Model <select id="aicsModel"></select></label>
+              <label class="aics-model" id="aicsAoiRow" hidden>Ranh giới <select id="aicsAoi"></select></label>
+              <p class="hint" id="aicsInfo"></p>
+              <p class="hint" id="aicsTai" hidden></p>
+              <div class="aics-lop" id="aicsLop">
+                <label class="tg"><input type="checkbox" data-code="SanBay"><span>Ranh giới sân bay<small id="aicsZoneHint">Tính từ đường băng, đường lăn, bãi đỗ; không vẽ đè ranh giới đã có</small></span></label>
+                <label class="tg"><input type="checkbox" data-code="DuongBang"><span>Đường băng</span></label>
+                <label class="tg"><input type="checkbox" data-code="DuongLan"><span>Đường lăn</span></label>
+                <label class="tg"><input type="checkbox" data-code="DuongGiaoThong"><span>Đường giao thông</span></label>
+                <label class="tg"><input type="checkbox" data-code="BaiDoMayBay"><span>Bãi đỗ máy bay</span></label>
+              </div>
+              <button class="btn pri" type="button" id="btnAics">AI vẽ sẵn ảnh đang mở</button>
+              <p class="hint" id="samInfo" hidden><b>SAM 2.1 (phím A)</b>: sửa nhanh chỗ AI vẽ sai. Bấm lên đối tượng (Alt + bấm để loại trừ, Shift + kéo để vẽ khung), Enter để nhận thành vùng của lớp đang chọn. Đường dài thì phóng to và nhận từng đoạn.</p>
+              <p class="hint">Chạy bằng GPU của máy (không có thì CPU), ảnh không rời khỏi máy. Có nhiều model thì chọn ở ô Model rồi chạy lại để so: lần chạy sau thay các vùng AI vẽ lần trước, vùng bạn tự vẽ giữ nguyên. Một lần Ctrl+Z bỏ cả lượt AI. AI chỉ gợi ý: rà và sửa từng vùng trước khi chốt (Quy trình V2, mục 7).</p>
+            </div>
+          </div>
           <div class="sec">
             <h3>Model ONNX (chạy trong trình duyệt)</h3>
             <p class="hint">Model phân đoạn xuất ra bản đồ lớp. Chạy trên máy người dùng, ảnh không rời khỏi trình duyệt. Theo Quy trình V2: AI chỉ vẽ sẵn lớp đã bật, không bao giờ vẽ lớp cần bằng chứng.</p>
@@ -212,96 +238,6 @@
               <div class="row"><button class="btn pri" type="button" id="btnAiPre">AI vẽ sẵn cả ảnh</button></div>
               <p class="hint">AI chỉ gợi ý: các vùng được ghi nguồn AI và ghi chú “cần rà”. Rà và sửa từng vùng trước khi chốt (Quy trình V2, mục 7).</p>
             </div>
-            <div id="hocBox" hidden>
-              <h3>Học lại từ ảnh đã chốt</h3>
-              <p class="hint">Chỉ ảnh đã chốt (QC đạt) mới vào kho học lại; ảnh sửa lại sau khi chốt tự rút ra cho tới khi chốt lại.</p>
-              <label class="tg"><input type="checkbox" id="hocAuto"><span>Tự gửi ảnh vừa chốt vào kho học lại</span></label>
-              <p class="hint" id="hocInfo"></p>
-              <progress id="hocBar" max="1" value="0" hidden style="width:100%"></progress>
-              <div class="row"><select id="hocBuoc" aria-label="Mức học"><option value="800">Nhanh (~5 phút)</option><option value="1500" selected>Vừa (~10 phút)</option><option value="3000">Kỹ (~20 phút)</option></select>
-                <button class="btn pri" type="button" id="btnHoc">Học lại</button><button class="btn ghost danger" type="button" id="btnHocDung" hidden>Dừng</button></div>
-              <div class="row"><button class="btn ghost" type="button" id="btnHocGui" title="Gửi mọi ảnh đã chốt trong trình duyệt này vào kho (ví dụ ảnh chốt trước khi có tính năng này)">Gửi mọi ảnh đã chốt vào kho</button></div>
-            </div>
-          </div>
-        </section>
-
-        <section class="panel" data-panel="train">
-          <div class="sec">
-            <div class="row"><h3 class="grow">Máy tính này</h3><button class="btn" type="button" id="mcCopy" title="Chép thông số để gửi khi cần hỗ trợ">Sao chép</button><button class="btn" type="button" id="mcBench">Đo tốc độ</button></div>
-            <dl class="kv" id="mcInfo"><dt>Đang đọc</dt><dd>…</dd></dl>
-            <details id="mcManualBox"><summary>Khai báo GPU thật (khi trình duyệt giấu tên)</summary>
-              <div class="grid2" style="margin-top:8px">
-                <label class="f"><span>Tên GPU</span><input type="text" id="mcGpuName" maxlength="60" placeholder="NVIDIA GeForce RTX 5060 Ti"></label>
-                <label class="f"><span>VRAM</span><select id="mcVram"><option value="">Không rõ</option><option>2</option><option>4</option><option>6</option><option>8</option><option>10</option><option>12</option><option>16</option><option>24</option><option>32</option><option>48</option></select></label>
-              </div>
-              <div class="row" style="margin-top:8px"><button class="btn" type="button" id="mcManualSave">Lưu khai báo</button><button class="btn ghost" type="button" id="mcManualClear">Xóa khai báo</button></div>
-              <p class="hint">Xem tên và VRAM thật trong Windows: Trình quản lý tác vụ (Ctrl + Shift + Esc) → Hiệu năng → GPU. Khai báo chỉ lưu trong trình duyệt này.</p>
-            </details>
-            <p class="hint" id="mcHint">Trình duyệt chỉ cho đọc tên GPU, số nhân CPU và RAM ước lượng; dung lượng VRAM không đọc được. Bấm “Đo tốc độ” để biết máy train nhanh cỡ nào và nhận cấu hình gợi ý.</p>
-          </div>
-          <div class="sec">
-            <h3>Train trong trình duyệt</h3>
-            <p class="hint">Model phân đoạn nhỏ (U-Net) học ngay trên máy đang mở trang, dùng GPU qua WebGPU/WebGL; máy không có GPU thì chạy bằng CPU (chậm). Ảnh và nhãn không rời khỏi máy. Giữ tab này mở trong lúc train.</p>
-            <label class="f"><span>Ảnh dùng để train</span><select id="btScope"><option value="final">Ảnh đã chốt (khuyên dùng)</option><option value="all">Mọi ảnh có nhãn</option></select></label>
-            <p class="hint" id="btData"></p>
-            <div class="grid2">
-              <label class="f"><span>Kích thước ô (px)</span><select id="btTile"><option>128</option><option selected>256</option><option>384</option></select></label>
-              <label class="f"><span>Batch</span><select id="btBatch"><option>2</option><option selected>4</option><option>8</option><option>16</option></select></label>
-              <label class="f"><span>Số bước học</span><input type="number" id="btSteps" min="50" max="20000" step="50" value="800"></label>
-              <label class="f"><span>Tốc độ học</span><select id="btLr"><option value="0.003">0,003 (nhanh)</option><option value="0.001" selected>0,001</option><option value="0.0003">0,0003 (tinh chỉnh)</option></select></label>
-            </div>
-            <label class="f"><span>Tên model</span><input type="text" id="btName" maxlength="40" pattern="[A-Za-z0-9_\-]+"></label>
-            <label class="f"><span>Học tiếp từ</span><select id="btFrom"><option value="">Model mới</option></select></label>
-            <button class="btn pri" type="button" id="btStart">Bắt đầu train trên máy này</button>
-          </div>
-          <div class="sec" id="btRun" hidden>
-            <div class="row"><h3 class="grow">Tiến độ</h3><span class="chip" id="btState"></span></div>
-            <div class="meter"><i id="btMeter"></i></div>
-            <dl class="kv" id="btKv"></dl>
-            <div class="row"><button class="btn danger" type="button" id="btStop">Dừng và lưu</button></div>
-          </div>
-          <div class="sec">
-            <h3>Model đã train trong trình duyệt</h3>
-            <label class="f"><span>Model</span><select id="btModels"></select></label>
-            <dl class="kv" id="btModelInfo"></dl>
-            <div class="row"><button class="btn pri" type="button" id="btPredict">Vẽ sẵn ảnh đang mở</button><button class="btn" type="button" id="btExport">Tải model về</button></div>
-            <div class="row"><button class="btn" type="button" id="btImport">Nhập model (.zip)</button><input type="file" id="inBtModel" accept=".zip" hidden><button class="btn danger" type="button" id="btDel">Xóa</button></div>
-          </div>
-          <div class="sec" id="trNoSrv">
-            <h3>Train YOLO bằng máy chủ (tùy chọn)</h3>
-            <p class="hint">Máy có GPU NVIDIA có thể train YOLO đầy đủ, nhanh và chính xác hơn: mở AirLabel bằng file <b>Mo-AirLabel.bat</b> trên máy đó (hoặc link LAN của máy đó), rồi quay lại tab này.</p>
-          </div>
-          <div id="trBox" hidden>
-            <div class="sec"><h3>Train YOLO bằng máy chủ (tùy chọn)</h3><p class="hint">Chạy bằng Python và GPU NVIDIA của máy chủ, model lưu vào thư mục models để dùng với “YOLO: chạy cả ảnh”.</p></div>
-            <div class="sec">
-              <h3>Máy train</h3>
-              <dl class="kv" id="trGpu"></dl>
-            </div>
-            <div class="sec">
-              <h3>Dữ liệu</h3>
-              <label class="f"><span>Ảnh dùng để train</span><select id="trScope"><option value="final">Ảnh đã chốt (khuyên dùng)</option><option value="all">Mọi ảnh có nhãn</option></select></label>
-              <p class="hint" id="trData"></p>
-              <p class="hint">Theo Quy trình V2, model chỉ nên học từ nhãn đã duyệt. Lớp bỏ qua (Ignore) không đưa vào train. Khoảng 20% ảnh (chọn cố định theo mã ảnh) dùng để đánh giá.</p>
-            </div>
-            <div class="sec">
-              <h3>Cấu hình</h3>
-              <label class="f"><span>Model gốc</span><select id="trBase"></select></label>
-              <div class="grid2">
-                <label class="f"><span>Số vòng (epochs)</span><input type="number" id="trEpochs" min="1" max="500" value="60"></label>
-                <label class="f"><span>Kích thước ảnh (px)</span><select id="trImgsz"><option>640</option><option selected>1024</option><option>1280</option></select></label>
-                <label class="f"><span>Batch</span><select id="trBatch"><option>2</option><option selected>4</option><option>8</option><option>16</option></select></label>
-                <label class="f"><span>Tên model</span><input type="text" id="trName" maxlength="60" pattern="[A-Za-z0-9_\-]+"></label>
-              </div>
-              <p class="hint">GPU 6 GB: kích thước 1024 với batch 4 là vừa. Báo hết bộ nhớ GPU thì giảm batch hoặc kích thước.</p>
-              <button class="btn pri" type="button" id="trStart">Bắt đầu train</button>
-            </div>
-            <div class="sec" id="trRun" hidden>
-              <div class="row"><h3 class="grow">Tiến độ</h3><span class="chip" id="trState"></span></div>
-              <div class="meter"><i id="trMeter"></i></div>
-              <dl class="kv" id="trKv"></dl>
-              <div class="row"><button class="btn danger" type="button" id="trStop">Dừng train</button><button class="btn" type="button" id="trUse" hidden>Dùng model này</button></div>
-              <pre class="log" id="trErr" hidden></pre>
-            </div>
           </div>
         </section>
 
@@ -332,7 +268,6 @@
             <h3>Bộ lớp nhãn</h3>
             <label class="f"><span>Loại bài toán</span><select id="presetSel">
               <option value="v2">Sân bay V2 – 26 đối tượng + Ignore + nền</option>
-              <option value="old5">Sân bay 5 lớp (bản cũ)</option>
               <option value="custom">Tự tạo – bài toán khác</option>
             </select></label>
             <label class="tg"><input type="checkbox" id="optZone"><span>Dùng ranh giới sân bay và cột ZONE<small>Tắt với bài toán không phải sân bay</small></span></label>
@@ -343,7 +278,6 @@
             <h3>Tọa độ</h3>
             <label class="f"><span>Ảnh không có tọa độ (PNG, JPG): gán khi xuất</span><select id="optCoord">
               <option value="fake">Tọa độ giả UTM 48N, duy nhất theo mã ảnh (Quy trình V2)</option>
-              <option value="pixel">Tọa độ pixel, EPSG:4326 (như mẫu AIR_0042)</option>
             </select></label>
             <label class="f"><span>Hệ tọa độ xuất (ảnh có tọa độ hoặc đã định vị)</span><select id="optOutCrs"></select></label>
             <p class="hint">Đổi hệ giữ nguyên lưới pixel của ảnh và mask, chỉ tính lại tọa độ; sai số đổi hệ ghi vào meta (thường dưới 1 cm). VN-2000 dùng 7 tham số chuyển đổi chính thức (EPSG:4756). Ảnh chưa có tọa độ thật: dùng nút “Định vị ảnh trên bản đồ nền” ở tab Đối tượng.</p>
@@ -435,7 +369,9 @@
       <kbd>Ctrl + Z</kbd><span>Hoàn tác</span>
       <kbd>Ctrl + Y</kbd><span>Làm lại (trả về bước vừa hoàn tác; cũng là Ctrl + Shift + Z)</span>
       <kbd>[ ]</kbd><span>Ảnh trước, ảnh sau</span>
+      <kbd>Ctrl/Shift + bấm ảnh</kbd><span>Chọn nhiều ảnh ở cột trái; <kbd>Delete</kbd> xóa ảnh đã chọn, <kbd>Ctrl+A</kbd> chọn tất cả (bấm ✕ cũng xóa ngay, có Hoàn tác)</span>
       <kbd>F</kbd><span>Xem toàn ảnh</span>
+      <kbd>N</kbd><span>Hiện/ẩn tên nhãn trên từng vùng (nút Aa trên thanh công cụ)</span>
       <kbd>Esc</kbd><span>Thoát công cụ đang vẽ</span>
     </div>
   </div>

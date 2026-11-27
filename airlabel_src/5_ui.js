@@ -175,27 +175,61 @@ async function importV2Package(zip0, file){
   if (unknown.size) toast(`Bộ lớp đang dùng không có ${[...unknown].join(', ')}: các vùng đó để “chưa gán lớp”.`, 'warn', 9000);
   if (first && (!cur || n)) openImage(first);
 }
-/* Xóa ảnh khỏi trình duyệt (ảnh gốc và nhãn trong IndexedDB). File trên máy không bị đụng tới. */
-let delArmed = null, delTimer = null;
-async function deleteImage(id){
+/* ===== Xóa ảnh nhanh: bấm ✕ là xóa ngay (có Hoàn tác trong 12 giây); tick chọn nhiều ảnh rồi xóa một lần; phím Delete khi đang ở danh sách.
+   Xóa khỏi kho của app (ảnh gốc và nhãn); file gốc trên máy không bị đụng tới. Bản sao để hoàn tác giữ trong bộ nhớ, tối đa ~1,5 GB. ===== */
+const imgSel = new Set(); let selAnchor = null, lastTrash = null;
+const UNDO_MAX_BYTES = 1.5 * 1024 ** 3;
+function dropImageLocal(id){
   const img = images.get(id); if (!img) return;
-  const wasCur = cur && cur.id === id;
-  if (wasCur) {
+  if (cur && cur.id === id) {
     clearTimeout(saveTimer); saveTimer = null; dirty = false; dirtySince = 0;
     stopEdit(); selected.clear(); clearHistory(); group.clearLayers(); feats.clear();
     if (overlay) { map.removeLayer(overlay); URL.revokeObjectURL(overlay._baseUrl || overlay._url); if (overlay._adjUrl) URL.revokeObjectURL(overlay._adjUrl); overlay = null; }
-    cur = null;
+    cur = null; clearMasks();
   }
   if (curPixels && curPixels.id === id) curPixels = null;
-  if (wasCur) clearMasks();
-  const ids = [...images.keys()], pos = ids.indexOf(id);
-  images.delete(id);
-  await IDB.del('blob', id); await IDB.del('lab', id);
+  images.delete(id); imgSel.delete(id);
   if (prefs.last === id) { prefs.last = null; savePrefs(); }
-  renderAll();
-  toast(`Đã xóa ảnh ${id} và nhãn của nó khỏi trình duyệt.`, 'ok');
-  if (wasCur && images.size) openImage([...images.keys()][Math.min(pos, images.size - 1)]);
 }
+async function deleteImages(ids){
+  ids = [...new Set(ids)].filter(id => images.has(id)); if (!ids.length) return;
+  const wasCur = cur && ids.includes(cur.id), order = [...images.keys()], pos = cur ? order.indexOf(cur.id) : -1;
+  if (wasCur) snapshotCur();                                   // giữ nhãn đang vẽ (kể cả chưa lưu) để hoàn tác được
+  const trash = []; let bytes = 0, keep = true;
+  for (let k = 0; k < ids.length; k++) {
+    if (ids.length > 3) busy('Đang chuẩn bị xóa', k / ids.length, ids[k]);
+    const img = images.get(ids[k]);
+    const blob = keep ? (img.blob || await IDB.get('blob', ids[k])) : null;
+    bytes += blob?.size || 0; if (bytes > UNDO_MAX_BYTES) keep = false;
+    trash.push({img, blob});
+  }
+  busy(null);
+  if (!keep && !confirm(`Xóa ${ids.length} ảnh và nhãn của chúng? Số ảnh lớn nên không hoàn tác được.`)) return;
+  ids.forEach(dropImageLocal);
+  await Promise.all(ids.map(id => Promise.all([IDB.del('blob', id), IDB.del('lab', id)])));
+  lastTrash = keep ? {trash, order} : null;
+  renderAll();
+  const name = ids.length === 1 ? `ảnh ${ids[0]}` : `${ids.length} ảnh`;
+  if (keep) toastAction(`Đã xóa ${name} và nhãn.`, 'Hoàn tác', undoDelete, 12000);
+  else toast(`Đã xóa ${name} và nhãn.`, 'ok');
+  if (wasCur && images.size) { const left = order.filter(id => images.has(id)); openImage(order.slice(pos).find(id => images.has(id)) || left[left.length - 1]); }
+}
+async function undoDelete(){
+  const t = lastTrash; lastTrash = null; if (!t) return;
+  busy('Đang khôi phục ảnh', 0.3);
+  let ok = 0;
+  for (const {img, blob} of t.trash) {
+    if (images.has(img.id) || !blob) continue;
+    if (await IDB.put('blob', img.id, blob) && await persistState(img) !== false) { img.blob = undefined; images.set(img.id, img); ok++; }
+  }
+  const all = [...images.entries()]; images.clear();          // đưa ảnh về đúng vị trí cũ trong danh sách
+  const rank = new Map(t.order.map((id, i) => [id, i]));
+  all.sort((a, b) => (rank.get(a[0]) ?? 1e9) - (rank.get(b[0]) ?? 1e9)).forEach(([k, v]) => images.set(k, v));
+  busy(null); renderAll();
+  toast(ok === t.trash.length ? `Đã khôi phục ${ok} ảnh.` : `Khôi phục ${ok}/${t.trash.length} ảnh (số còn lại không ghi được vào kho).`, ok === t.trash.length ? 'ok' : 'warn');
+  if (!cur && images.size) openImage(t.trash[0].img.id);
+}
+const deleteImage = id => deleteImages([id]);
 async function openImage(id){
   const img = images.get(id); if (!img) return;
   if (cur && cur.id === id && overlay) return;
@@ -261,13 +295,21 @@ function renderImages(){
   const ul = $('#imgList');
   ul.innerHTML = [...images.values()].map(img => {
     const n = (img === cur ? [...feats.values()] : img.feats || []).filter(r => r.cls !== ZONE_CLS).length;
-    return `<li data-id="${esc(img.id)}" class="${img === cur ? 'cur' : ''}"><span class="nm" title="${esc(img.name)}">${esc(img.id)}</span>
+    const on = imgSel.has(img.id);
+    return `<li data-id="${esc(img.id)}" class="${img === cur ? 'cur' : ''}${on ? ' sel' : ''}"><input type="checkbox" class="pick" data-pick="${esc(img.id)}" ${on ? 'checked' : ''} title="Chọn để xóa nhiều ảnh (Ctrl/Shift + bấm cũng chọn được)" aria-label="Chọn ảnh ${esc(img.id)}"><span class="nm" title="${esc(img.name)}">${esc(img.id)}</span>
       <span class="st ${esc(img.status)}">${esc(STATUS_NAME[img.status] || img.status)}</span>
-      <button class="del ${delArmed === img.id ? 'armed' : ''}" type="button" data-del="${esc(img.id)}" title="Xóa ảnh này khỏi trình duyệt" aria-label="Xóa ảnh ${esc(img.id)}">${delArmed === img.id ? 'Xóa?' : '✕'}</button>
-      <span class="sub">${img.w}×${img.h} · ${n} đối tượng${img.geo?.epsg ? ' · EPSG:' + img.geo.epsg : ''}</span></li>`;
+      <button class="del" type="button" data-del="${esc(img.id)}" title="${on && imgSel.size > 1 ? `Xóa ${imgSel.size} ảnh đã chọn` : 'Xóa ảnh này'} (hoàn tác được)" aria-label="Xóa ảnh ${esc(img.id)}">✕</button>
+      <span class="sub">${img.w}×${img.h}${(t => t ? ` · ${mPxVN(t.mx)} m/px` : '')(img.geo && geoThongSo(img.geo, img.w, img.h))} · ${n} đối tượng${img.geo?.epsg ? ' · ' + (laMaEpsg(img.geo.epsg) ? 'EPSG:' + img.geo.epsg : 'hệ tự định nghĩa') : ''}</span></li>`;
   }).join('');
   const fin = [...images.values()].filter(i => i.status === 'Cho_KD1').length;
   $('#imgStats').textContent = `${images.size} ảnh · ${fin} đã chốt`;
+  ul.classList.toggle('picking', imgSel.size > 0);
+  $('#imgSelBar').hidden = !images.size;
+  $('#imgSelN').textContent = imgSel.size ? `Đã chọn ${imgSel.size}` : 'Chọn tất cả';
+  $('#imgSelAll').checked = images.size > 0 && imgSel.size === images.size;
+  $('#imgSelAll').indeterminate = imgSel.size > 0 && imgSel.size < images.size;
+  $('#btnSelDel').hidden = !imgSel.size; $('#btnSelNone').hidden = !imgSel.size;
+  $('#btnSelDel').textContent = `Xóa ${imgSel.size} ảnh`;
 }
 function classCounts(){
   const m = new Map(); feats.forEach(r => m.set(r.cls, (m.get(r.cls) || 0) + 1)); return m;
@@ -297,6 +339,29 @@ function renderClasses(){
     return rows ? `<div class="cls-grp">${esc(GN[g] || g)}</div>${rows}` : '';
   }).join('') || '<p class="hint">Không có lớp nào khớp.</p>';
 }
+/* Mục "Ảnh này": hệ tọa độ và thông số đọc từ file (hoặc từ lần định vị tay). */
+function thongSoAnhHTML(img){
+  const geo = img.geo, t = geoThongSo(geo, img.w, img.h);
+  if (!t) return `<dt>Hệ tọa độ</dt><dd>không có: khi xuất gán tọa độ giả UTM 48N theo mã ảnh (Quy trình V2)</dd>`;
+  const nguon = geo.src === 'georef' ? `định vị tay (${geo.gcp.length} điểm, ±${nf1.format(geo.rmse_m)} m)` : 'theo file';
+  const def = t.epsg ? crsDef(t.epsg) : null, tuy = t.epsg && !laMaEpsg(t.epsg);
+  const he = !t.epsg ? `thiếu thông tin hệ · ${nguon}` : tuy ? `Tự định nghĩa trong file: ${esc(def?.name || '')} · ${nguon}`
+    : `EPSG:${t.epsg}${t.ten ? ' · ' + esc(t.ten) : ''} · ${nguon}`;
+  const canh = !t.epsg ? 'File không ghi hệ tọa độ: khi xuất không có file .prj, QGIS không biết hệ tọa độ.'
+    : !def?.wkt && !t.ho_tro ? `App chưa có định nghĩa EPSG:${t.epsg}: khi xuất thiếu file .prj, không đổi hệ hay định vị được.`
+    : !heDoiDuoc(t.epsg) ? `Hệ này chưa tính đổi tọa độ được (${esc(def?.canh || 'phép chiếu chưa hỗ trợ')}); xuất vẫn giữ đúng hệ của ảnh, đủ .prj.`
+    : def?.sai_so_m ? `Kinh vĩ độ tâm ảnh và bản đồ nền lệch tới ~${def.sai_so_m} m do tham số datum công bố; tọa độ xuất giữ nguyên hệ gốc, không bị ảnh hưởng.` : '';
+  const dv = t.geog ? '°' : ' m';
+  const co = t.geog ? `${soVN(t.sx, 7)}° × ${soVN(t.sy, 7)}° ≈ ${mPxVN(t.mx)} × ${mPxVN(t.my)} m/pixel`
+    : `${mPxVN(t.mx)} × ${mPxVN(t.my)} m/pixel${t.ten && /Mercator/.test(t.ten) ? ` (theo hệ: ${mPxVN(t.sx)} × ${mPxVN(t.sy)})` : ''}`;
+  const goc = t.goc.map(v => soVN(v, t.geog ? 6 : 2));
+  return `<dt>Hệ tọa độ</dt><dd>${he}${canh ? `<br><span class="chip warn">${canh}</span>` : ''}</dd>
+        <dt>Độ phân giải</dt><dd>${co}</dd>
+        <dt>Phạm vi</dt><dd>${doDaiVN(t.rongM)} × ${doDaiVN(t.caoM)}</dd>
+        <dt>Góc trên trái</dt><dd class="mono">${t.geog ? `${goc[0]}${dv} · ${goc[1]}${dv}` : `X ${goc[0]} · Y ${goc[1]}`}</dd>
+        ${t.xoay ? `<dt>Xoay</dt><dd>${soVN(t.xoay, 1)}°</dd>` : ''}
+        ${t.ll ? `<dt>Tâm ảnh</dt><dd class="mono">${soVN(Math.abs(t.ll[1]), 5)}° ${t.ll[1] >= 0 ? 'B' : 'N'}, ${soVN(Math.abs(t.ll[0]), 5)}° ${t.ll[0] >= 0 ? 'Đ' : 'T'}</dd>` : ''}`;
+}
 function renderObj(){
   const el = $('#pObj');
   if (!cur) { el.innerHTML = '<div class="sec"><p class="hint">Chưa mở ảnh.</p></div>'; return; }
@@ -310,8 +375,7 @@ function renderObj(){
       ${c?.ev === 'bat_buoc' ? '<p class="hint"><span class="req">Bắt buộc ghi XACMINH</span> cho mỗi đối tượng lớp này (nguồn tham chiếu, đặc điểm nhận dạng).</p>' : ''}</div>
       <div class="sec"><h3>Ảnh này</h3><dl class="kv">
         <dt>Kích thước</dt><dd>${cur.w} × ${cur.h} px</dd>
-        <dt>Hệ tọa độ</dt><dd>${cur.geo?.src === 'georef' ? `EPSG:${cur.geo.epsg} · định vị tay (${cur.geo.gcp.length} điểm, ±${nf1.format(cur.geo.rmse_m)} m)`
-          : cur.geo?.epsg ? `EPSG:${cur.geo.epsg} theo file` : cur.geo ? 'GeoTIFF thiếu EPSG' : 'không có (gán khi xuất)'}</dd>
+        ${thongSoAnhHTML(cur)}
         <dt>Đối tượng</dt><dd>${[...feats.values()].filter(r => r.cls !== ZONE_CLS).length}</dd>
         <dt>Chưa gán lớp</dt><dd>${counts.get(0) || 0}</dd>
         <dt>Phút gán</dt><dd>${nf1.format(cur.minutes)}</dd></dl>
@@ -383,6 +447,7 @@ function renderQC(){
   renderQCBadge();
 }
 function renderModel(){
+  $('#ptSec').hidden = IN_APP; $('#aiSec').hidden = IN_APP;   // app desktop: SAM/YOLO/gói AI cần máy chủ GPU riêng, AI có sẵn thay thế
   $('#onnxBox').hidden = !onnx.session;
   if (onnx.session) {
     $('#onnxInfo').innerHTML = `<dt>Model</dt><dd>${esc(onnx.name)}</dd><dt>Đầu vào</dt><dd>${esc(onnx.inName)}</dd><dt>Đầu ra</dt><dd>${esc(onnx.outKind)}</dd>`;
@@ -407,7 +472,7 @@ function renderModel(){
       : `Gói AI sẵn sàng${server.gpu ? ' · GPU: ' + server.gpu : ' · không thấy GPU, chạy bằng CPU sẽ chậm'}${samM ? ' · SAM: ' + samM : ' · chưa có model SAM nên không chỉnh mép'}.`;
   }
   $('#aiBox').hidden = !on || !server.sam_ok;
-  $('#tools [data-tool="sam"]').hidden = !on;
+  $('#tools [data-tool="sam"]').hidden = !on && !samLocalOk();
 }
 function renderSettings(){
   $('#presetSel').value = cfg.preset;
@@ -418,7 +483,7 @@ function renderSettings(){
   $('#clsTbl').innerHTML = cfg.classes.map(c => `<tr><td><i class="dot" style="--c:${c.color}"></i></td><td class="mono">${c.num}</td><td>${esc(c.code)}</td>
     <td><button class="btn ghost" type="button" data-edit="${c.num}">Sửa</button><button class="btn ghost danger" type="button" data-delcls="${c.num}">Xóa</button></td></tr>`).join('');
 }
-function renderAll(){ renderHeader(); renderImages(); renderClasses(); renderObj(); renderMode(); renderQC(); renderModel(); renderSettings(); renderLayers(); updateUndoButtons(); renderSaveChip(); updateCursorMode(); renderList(); }
+function renderAll(){ renderAics(); scheduleNames(); renderHeader(); renderImages(); renderClasses(); renderObj(); renderMode(); renderQC(); renderModel(); renderSettings(); renderLayers(); updateUndoButtons(); renderSaveChip(); updateCursorMode(); renderList(); }
 function applyTheme(){
   const r = document.documentElement;
   if (prefs.theme === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', prefs.theme);
@@ -440,7 +505,6 @@ function finalize(){
   cur.history.push({t: cur.finalized, su_kien: 'chot_anh', canh_bao: q.warnings.length, phut_gan: cur.minutes});
   saveCurrent(); renderAll();
   toast(`Đã chốt ${cur.id}${q.warnings.length ? ` (${q.warnings.length} cảnh báo để KD1 xem)` : ''}. Sang tab Xuất để đóng gói.`, 'ok', 6000);
-  if (server?.sam_ok && prefs.hocAuto !== false) hocSend(cur);   // nhãn đã chốt -> kho học lại của AI
 }
 
 /* ============================== Lớp: thêm, sửa, đổi bộ lớp ============================== */
@@ -541,22 +605,42 @@ document.addEventListener('drop', e => {
   if (ptF && server?.local) uploadPt(ptF);
   if (fs.some(f => IMG_RE.test(f.name) || /\.zip$/i.test(f.name))) addFiles(fs);
 });
+function pickImages(id, e){
+  const ids = [...images.keys()];
+  if (e.shiftKey && selAnchor && images.has(selAnchor)) {
+    const [i, j] = [ids.indexOf(selAnchor), ids.indexOf(id)].sort((x, y) => x - y);
+    ids.slice(i, j + 1).forEach(x => imgSel.add(x));
+  } else { imgSel.has(id) ? imgSel.delete(id) : imgSel.add(id); selAnchor = id; }
+  renderImages();
+}
 $('#imgList').addEventListener('click', e => {
   const del = e.target.closest('[data-del]');
   if (del) {
     e.stopPropagation();
     const id = del.dataset.del;
-    clearTimeout(delTimer);
-    if (delArmed !== id) {                       // bấm lần 1: hỏi lại; lần 2 trong 4 giây mới xóa thật
-      delArmed = id; renderImages();
-      delTimer = setTimeout(() => { delArmed = null; renderImages(); }, 4000);
-      return;
-    }
-    delArmed = null; deleteImage(id);
+    deleteImages(imgSel.has(id) && imgSel.size > 1 ? [...imgSel] : [id]);
     return;
   }
-  const li = e.target.closest('li[data-id]'); if (li) openImage(li.dataset.id);
+  const pick = e.target.closest('[data-pick]');
+  if (pick) { e.preventDefault(); e.stopPropagation(); pickImages(pick.dataset.pick, e); return; }
+  const li = e.target.closest('li[data-id]'); if (!li) return;
+  if (e.ctrlKey || e.metaKey || e.shiftKey) { pickImages(li.dataset.id, e); return; }
+  openImage(li.dataset.id);
 });
+$('#imgList').addEventListener('keydown', e => {
+  if (e.key === 'Delete' && imgSel.size) { e.preventDefault(); e.stopPropagation(); deleteImages([...imgSel]); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); e.stopPropagation(); images.forEach((_, id) => imgSel.add(id)); renderImages(); }
+  else if (e.key === 'Escape' && imgSel.size) { e.stopPropagation(); imgSel.clear(); renderImages(); }
+});
+$('#imgSelAll').addEventListener('change', e => { imgSel.clear(); if (e.target.checked) images.forEach((_, id) => imgSel.add(id)); renderImages(); });
+$('#imgSelQuick').addEventListener('change', e => {
+  const v = e.target.value; e.target.value = ''; if (!v) return;
+  const nObj = img => (img === cur ? [...feats.values()] : img.feats || []).filter(r => r.cls !== ZONE_CLS).length;
+  images.forEach((img, id) => { if (v === 'empty' ? !nObj(img) : v === 'final' ? img.status === 'Cho_KD1' : img.status !== 'Cho_KD1') imgSel.add(id); });
+  renderImages();
+});
+$('#btnSelDel').addEventListener('click', () => deleteImages([...imgSel]));
+$('#btnSelNone').addEventListener('click', () => { imgSel.clear(); renderImages(); });
 $('#btnPrev').addEventListener('click', () => stepImage(-1));
 $('#btnNext').addEventListener('click', () => stepImage(1));
 $('#tools').addEventListener('click', e => {
@@ -653,18 +737,11 @@ $('#inPt').addEventListener('change', e => { if (e.target.files[0]) uploadPt(e.t
 $('#btnSamTool').addEventListener('click', () => setTool('sam'));
 $('#btnYolo').addEventListener('click', () => { if (!cur) { toast('Mở một ảnh trước.'); return; } runYolo(); });
 $('#btnAiPre').addEventListener('click', () => { if (!cur) { toast('Mở một ảnh trước.'); return; } runAiPrelabel(); });
-$('#hocAuto').checked = prefs.hocAuto !== false;
-$('#hocAuto').addEventListener('change', e => { prefs.hocAuto = e.target.checked; savePrefs(); });
-$('#btnHoc').addEventListener('click', hocStart);
-$('#btnHocDung').addEventListener('click', async () => { await fetch('/api/al/hoc/dung', {method: 'POST', headers: {'X-Ban-Gan-Nhan': '1'}}).catch(() => {}); hocPoll(); });
-$('#btnHocGui').addEventListener('click', async () => {
-  snapshotCur(); if (cur) await saveCurrent();
-  const list = [...images.values()].filter(i => i.status === 'Cho_KD1');
-  if (!list.length) { toast('Trình duyệt này chưa có ảnh nào đã chốt.'); return; }
-  let ok = 0;
-  for (let k = 0; k < list.length; k++) { busy('Đang gửi ảnh đã chốt vào kho học lại', k / list.length, list[k].id); if (await hocSend(list[k], true)) ok++; }
-  busy(null); toast(`Đã gửi ${ok}/${list.length} ảnh đã chốt vào kho học lại.`, ok ? 'ok' : 'warn');
-});
+$('#btnAics').addEventListener('click', runAics);
+$('#aicsTai').addEventListener('click', async e => { if (!e.target.closest('#btnAicsTai')) return; await fetch('/api/app/ai/tai', {method: 'POST', headers: {'X-Ban-Gan-Nhan': '1'}}).catch(() => {}); setTimeout(aicsPoll, 500); });
+$('#aicsModel').addEventListener('change', e => { prefs.aicsModel = e.target.value; savePrefs(); aicsPick(e.target.value); renderAics(); });
+$('#aicsAoi').addEventListener('change', e => { prefs.aicsAoi = e.target.value; savePrefs(); renderAics(); });
+$('#aicsLop').addEventListener('change', e => { if (!e.isTrusted) return; const v = $$('#aicsLop input[data-code]').filter(i => i.checked).map(i => i.dataset.code); if (v.length) { prefs.aicsLop = v; savePrefs(); } });
 $('#btnExport').addEventListener('click', doExport);
 ['fmtV2', 'fmtSubmit', 'fmtCoco', 'fmtYolo'].forEach(k => { $('#' + k).checked = !!prefs[k]; $('#' + k).addEventListener('change', e => { prefs[k] = e.target.checked; savePrefs(); }); });
 $('#outScope').value = prefs.scope; $('#outScope').addEventListener('change', e => { prefs.scope = e.target.value; savePrefs(); });
@@ -763,7 +840,7 @@ document.addEventListener('keydown', e => {
   if (/^[0-9]$/.test(k)) { const c = cfg.classes[(+k + 9) % 10]; if (c) assignClass(c.num); return; }
   const act = {v: () => setTool('select'), d: () => setTool('poly'), r: () => setTool('rect'), b: () => setTool('rbox'), s: () => setTool('sanbay'),
     i: () => setLayer('lyImg', !prefs.lyImg), l: () => setLayer('lyLab', !prefs.lyLab), m: () => setLayer('lyMask', !prefs.lyMask),
-    k: () => setTool('hole'), a: () => server && setTool('sam'), e: toggleNodes, j: mergeSelected, t: splitSelected, h: fillHoles, f: fitImage,
+    k: () => setTool('hole'), n: () => toggleNames(), a: () => setTool('sam'), e: toggleNodes, j: mergeSelected, t: splitSelected, h: fillHoles, f: fitImage,
     delete: deleteSelected, backspace: () => tool === 'select' && deleteSelected(), '[': () => stepImage(-1), ']': () => stepImage(1), '?': () => $('#dlgHelp').showModal()}[k];
   if (act) { e.preventDefault(); act(); }
 });
@@ -875,6 +952,7 @@ function setLayer(key, on){
     else { stopEdit(); select([]); map.removeLayer(group); }
   }
   if (key === 'lyZone') setClsVisible(ZONE_CLS, on);
+  scheduleNames();
   if (key === 'lyMask' || key === 'lyZoneMask' || key === 'lyMaskNen') {
     if (key === 'lyMask' && !on) maskLayer = dropLayer(maskLayer);
     if (key === 'lyZoneMask' && !on) zoneMaskLayer = dropLayer(zoneMaskLayer);
@@ -897,6 +975,19 @@ function renderLayers(){
 for (const [k, v] of Object.entries({lyImg: true, lyLab: true, lyMask: false, lyMaskNen: false, lyZoneMask: false, lyImgOp: 1, lyMaskOp: 0.6, lyOpen: true})) if (prefs[k] === undefined) prefs[k] = v;
 if (!prefs.lyLab) map.removeLayer(group);
 $('#lyHead').addEventListener('click', () => { prefs.lyOpen = !prefs.lyOpen; savePrefs(); renderLayers(); });
+/* Bảng Lớp hiển thị đang mở: bấm ra ngoài là thu gọn. Bấm lên bản đồ thì chỉ thu gọn, không thành thao tác vẽ/chọn
+   (nuốt nốt mousedown/mouseup/click của lần bấm đó); bấm chỗ khác (thanh công cụ, bảng phải) vẫn thực hiện như thường. */
+let lyNuot = false;
+document.addEventListener('pointerdown', e => {
+  lyNuot = false;
+  if (!prefs.lyOpen || e.button !== 0 || e.target.closest('#layers')) return;
+  prefs.lyOpen = false; savePrefs(); renderLayers();
+  if (e.target.closest('#map')) { lyNuot = true; e.stopPropagation(); e.preventDefault(); }
+}, true);
+['mousedown', 'mouseup', 'click'].forEach(t => document.addEventListener(t, e => {
+  if (!lyNuot) return;
+  e.stopPropagation(); e.preventDefault(); if (t === 'click') lyNuot = false;
+}, true));
 ['lyImg', 'lyLab', 'lyZone', 'lyMask', 'lyMaskNen', 'lyZoneMask'].forEach(id => $('#' + id).addEventListener('change', e => setLayer(id, e.target.checked)));
 $('#lyImgOp').addEventListener('input', e => { prefs.lyImgOp = +e.target.value; if (overlay) overlay.setOpacity(prefs.lyImgOp); });
 $('#lyMaskOp').addEventListener('input', e => {
@@ -983,7 +1074,7 @@ const noAcc = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-�
 function scheduleList(){ clearTimeout(listTimer); listTimer = setTimeout(renderList, 120); }
 function m2PerPx(){                                     // diện tích 1 pixel (m²) nếu ảnh có tọa độ mét
   const g = cur ? exportGeo(cur) : null;
-  if (!g || !g.epsg || crsDef(g.epsg)?.geog || g.src === 'pixel') return null;
+  if (!g || !g.epsg || crsDef(g.epsg)?.geog) return null;
   const s = gtPixSize(gtOf(g)); return s * s;
 }
 const clsLabel = num => num === ZONE_CLS ? 'Ranh giới sân bay' : num === 0 ? 'Chưa gán lớp' : `${num} · ${clsByNum(num)?.name || '?'}`;
@@ -1065,17 +1156,18 @@ $('#lsXmApply').addEventListener('click', () => {
 (async function init(){
   $('#appVer').textContent = 'v' + APP_VERSION;
   applyTheme();
-  renderAll(); showTab(prefs.tab || 'obj');
+  renderAll(); showTab(document.querySelector(`.tabs [data-tab="${prefs.tab}"]`) ? prefs.tab : 'obj');
   const missing = Object.entries({vẽ: LIBS.pm, 'cắt vùng': LIBS.clip, GeoTIFF: LIBS.tiff, zip: LIBS.zip}).filter(([, v]) => !v).map(([k]) => k);
   if (missing.length) toast(`Chưa tải được thư viện: ${missing.join(', ')}. Kiểm tra kết nối Internet rồi tải lại trang.`, 'bad', 10000);
   await restore();
+  aicsLoadMeta();
   server = await detectServer();
   if (server) {
     $('#srvChip').hidden = false;
     $('#srvChip').textContent = server.local ? 'Máy chủ trên máy' : 'Máy chủ LAN';
     $('#srvChip').className = 'chip acc';
     $('#outDestWrap').hidden = false; $('#outDest').value = prefs.dest === 'server' ? 'server' : 'zip';
-    renderModel(); renderTrainSetup(); if (server.train_ok !== false) pollTrain(); hocPoll();
+    renderModel();
     setupAppMode();
   }
 })();

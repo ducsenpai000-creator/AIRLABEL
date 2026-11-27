@@ -44,7 +44,7 @@ function prjFor(epsg){
   }
   return crsDef(epsg)?.wkt || null;                    // VN-2000 (4756, 3405, 3406)
 }
-const isGeographic = epsg => epsg === 4326 || (epsg >= 4000 && epsg < 5000);
+const isGeographic = epsg => { const d = crsDef(epsg); return d ? !!d.geog : (+epsg === 4326 || (+epsg >= 4000 && +epsg < 5000)); };
 
 /* ============================== Shapefile (polygon) ============================== */
 const closeRing = r => (r.length && (r[0][0] !== r[r.length - 1][0] || r[0][1] !== r[r.length - 1][1])) ? [...r, r[0]] : r;
@@ -135,9 +135,15 @@ function writeGeoTiff({w, h, spp, data, geo, nodata}){
     const g = gtOf(geo);
     if (g[2] || g[4]) T(34264, 12, [g[1], g[2], 0, g[0], g[4], g[5], 0, g[3], 0, 0, 0, 0, 0, 0, 0, 1]);   // có xoay: ModelTransformation
     else { T(33550, 12, [g[1], -g[5], 0]); T(33922, 12, [0, 0, 0, g[0], g[3], 0]); }
-    const keys = [[1024, 0, 1, epsg && isGeographic(epsg) ? 2 : 1], [1025, 0, 1, 1]];
-    if (epsg) keys.push([isGeographic(epsg) ? 2048 : 3072, 0, 1, epsg]);
-    T(34735, 3, [1, 1, 0, keys.length, ...keys.flat()]);
+    if (geo.gk_raw) {                                  // ảnh gốc tự định nghĩa hệ: chép nguyên khóa GeoKey để mask cùng hệ y hệt ảnh
+      T(34735, 3, geo.gk_raw.dir);
+      if (geo.gk_raw.dbl?.length) T(34736, 12, geo.gk_raw.dbl);
+      if (geo.gk_raw.asc) T(34737, 2, [...enc.encode(geo.gk_raw.asc), 0]);
+    } else {
+      const keys = [[1024, 0, 1, epsg && isGeographic(epsg) ? 2 : 1], [1025, 0, 1, 1]];
+      if (epsg && laMaEpsg(epsg)) keys.push([isGeographic(epsg) ? 2048 : 3072, 0, 1, +epsg]);
+      T(34735, 3, [1, 1, 0, keys.length, ...keys.flat()]);
+    }
   }
   if (nodata != null) T(42113, 2, [...enc.encode(String(nodata)), 0]);
   tags.sort((a, b) => a.tag - b.tag);
@@ -207,7 +213,8 @@ function qgsSrs(epsg){
   if (!epsg) return '<spatialrefsys><wkt></wkt><authid></authid></spatialrefsys>';
   // QGIS chỉ nhận hệ tọa độ dự án khi có WKT (authid một mình không đủ): dùng đúng WKT của file .prj
   const wkt = prjFor(epsg);
-  return `<spatialrefsys nativeFormat="Wkt"><wkt>${xmlEsc(wkt || '')}</wkt><authid>EPSG:${epsg}</authid><srid>${epsg}</srid><description>${xmlEsc(crsDef(epsg)?.name || 'EPSG:' + epsg)}</description><geographicflag>${isGeographic(epsg) ? 'true' : 'false'}</geographicflag></spatialrefsys>`;
+  const ma = laMaEpsg(epsg);
+  return `<spatialrefsys nativeFormat="Wkt"><wkt>${xmlEsc(wkt || '')}</wkt><authid>${ma ? 'EPSG:' + epsg : ''}</authid><srid>${ma ? epsg : ''}</srid><description>${xmlEsc(crsDef(epsg)?.name || nhanHe(epsg))}</description><geographicflag>${isGeographic(epsg) ? 'true' : 'false'}</geographicflag></spatialrefsys>`;
 }
 function qgsFill(rgb, fillA, line){
   const opt = (n, v) => `<Option type="QString" name="${n}" value="${v}"/>`;
@@ -290,8 +297,9 @@ async function buildImagePackage(img, recs, canvas, who){
   const canon = JSON.stringify(classRecs(recs).concat(zoneRecs(recs)).map(r => [r.cls, r.geom.coordinates, r.xacminh || '']).sort((a, b) => a[0] - b[0] || JSON.stringify(a[1]).localeCompare(JSON.stringify(b[1]))));
   const meta = {id_image: id, file_goc: img.name, trang_thai: img.status, nguoi_gan: who.nv || null, lo: who.lo || null,
     vung: cfg.zone ? img.zone : null, bo_lop: cfg.preset, kich_thuoc: [img.w, img.h],
-    he_toa_do: geo.epsg ? `EPSG:${geo.epsg}` : null,
-    toa_do: {fake: 'gia_theo_ma_anh', pixel: 'pixel', georef: 'dinh_vi_tay', reproj: 'doi_he'}[geo.src] || 'goc',
+    he_toa_do: geo.epsg ? (laMaEpsg(geo.epsg) ? `EPSG:${geo.epsg}` : `Tự định nghĩa: ${crsDef(geo.epsg)?.name || ''}`) : null,
+    he_toa_do_wkt: prj || null,
+    toa_do: {fake: 'gia_theo_ma_anh', georef: 'dinh_vi_tay', reproj: 'doi_he'}[geo.src] || 'goc',
     dinh_vi: img.geo?.src === 'georef' ? {he: `EPSG:${img.geo.epsg}`, kieu: img.geo.kieu, so_diem: img.geo.gcp.length, rmse_m: img.geo.rmse_m, diem: img.geo.gcp} : null,
     doi_he_toa_do: geo.src === 'reproj' ? {tu: `EPSG:${geo.from}`, sang: `EPSG:${geo.epsg}`, sai_so_toi_da_m: Math.round(geo.maxErrM * 1000) / 1000} : null,
     phut_gan: img.minutes, so_doi_tuong: counts, lop_da_ra: [...new Set([...img.reviewed, ...cls.map(r => r.cls)])].sort((a, b) => a - b),

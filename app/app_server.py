@@ -5,6 +5,8 @@ Cấu trúc cài đặt (thư mục gốc = 2 cấp trên file này):
     app\\<phiên bản>\\         file này, airlabel.html, vendor\\, mau\\, phien_ban.json, cau_hinh_capnhat.json
     app\\hien_tai.txt          phiên bản đang dùng
     DuLieu\\kho\\{blob,lab}\\   ảnh và nhãn (thay cho bộ nhớ trình duyệt) — cập nhật KHÔNG đụng tới
+    ai\\<model>.onnx          model AI vẽ sẵn, dùng chung mọi phiên bản; mô tả trong app\\<ver>\\vendor\\ai\\sanbay5.json.
+                              Thiếu (vd vừa cập nhật lên bản dùng model mới) thì tự tải nền từ phat_hanh/ai/ lúc mở app.
 Gói xuất lưu vào Tài liệu\\AirLabel_XuatRa. Cập nhật đọc thư mục phat_hanh/ của kho GitHub riêng (mã chỉ đọc).
 """
 import hashlib, io, json, os, re, shutil, subprocess, sys, threading, time, urllib.error, urllib.request, zipfile
@@ -20,6 +22,8 @@ XUAT = Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Documents" / "Ai
 CAI_DAT = DATA / "cai_dat_app.json"
 PHIEN_BAN = json.loads((APP_DIR / "phien_ban.json").read_text(encoding="utf-8"))["phien_ban"]
 KEY_RE = re.compile(r"^[A-Za-z0-9_\-]{1,120}$")
+AI_DIR = ROOT / "ai"
+AI_FILE_RE = re.compile(r"^[A-Za-z0-9_.\-]{1,80}\.onnx$")
 CDN_TO_VENDOR = {
     "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js": "vendor/leaflet.js",
     "https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.min.js": "vendor/leaflet-geoman.min.js",
@@ -28,7 +32,7 @@ CDN_TO_VENDOR = {
     "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js": "vendor/jszip.min.js",
     "https://cdn.jsdelivr.net/npm/d3-array@3.2.4/dist/d3-array.min.js": "vendor/d3-array.min.js",
     "https://cdn.jsdelivr.net/npm/d3-contour@4.0.2/dist/d3-contour.min.js": "vendor/d3-contour.min.js",
-    "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.17.3/dist/ort.wasm.min.js": "vendor/ort.wasm.min.js",
+    "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.min.js": "vendor/ort.webgpu.min.js",
 }
 
 
@@ -135,6 +139,19 @@ class Updater:
         except Exception:
             self.cfg = {}
 
+    def _open(self, path, raw=True, timeout=10):
+        local = os.environ.get("AIRLABEL_NGUON_CAPNHAT")           # chỉ dùng để thử: thư mục giả lập kho
+        if local:
+            return open(Path(local) / path, "rb")
+        repo, token = self.cfg.get("repo"), self.cfg.get("token")
+        if not repo:
+            raise RuntimeError("bản này không có cấu hình cập nhật")
+        req = urllib.request.Request(f"https://api.github.com/repos/{repo}/contents/{path}",
+                                     headers={"Accept": "application/vnd.github.raw" if raw else "application/vnd.github+json",
+                                              "User-Agent": "AirLabel-capnhat", "X-GitHub-Api-Version": "2022-11-28",
+                                              **({"Authorization": f"Bearer {token}"} if token else {})})
+        return urllib.request.urlopen(req, timeout=timeout)
+
     def _get(self, path, raw=True, timeout=10):
         local = os.environ.get("AIRLABEL_NGUON_CAPNHAT")           # chỉ dùng để thử: thư mục giả lập kho
         if local:
@@ -209,17 +226,110 @@ class Updater:
 
 
 UPD = Updater()
+
+
+class AiModel:
+    """Các model AI (file .onnx lớn) để ở ROOT\\ai\\, dùng chung mọi phiên bản: cập nhật app không phải tải lại.
+    Mỗi model có một file mô tả app\\<ver>\\vendor\\ai\\<tên>.json: "file" (một file) hoặc "files" {vai_tro: {file, sha256, kich_thuoc}}.
+    Mở app mà thiếu file nào thì tải nền từ GitHub (phat_hanh/ai/<file>), kiểm mã băm rồi mới đặt vào."""
+    def __init__(self):
+        self.info = {"trang_thai": "khong_co", "phan_tram": 0, "loi": None, "file": None}
+        self.lock = threading.Lock()
+
+    def metas(self):
+        out = {}
+        for f in sorted((APP_DIR / "vendor" / "ai").glob("*.json")):
+            try:
+                m = json.loads(f.read_text(encoding="utf-8-sig"))
+            except Exception:
+                continue
+            if all(AI_FILE_RE.match(t.get("file", "")) for t in self.files(m)) and self.files(m):
+                out[f.stem] = m
+        return out
+
+    @staticmethod
+    def files(m):
+        if isinstance(m.get("files"), dict):
+            return list(m["files"].values())
+        return [{"file": m.get("file", ""), "sha256": m.get("sha256"), "kich_thuoc": m.get("kich_thuoc")}] if m.get("file") else []
+
+    def meta(self):
+        """Model vẽ sẵn mặc định (có thể kèm nhiều model sanbay5*.json để chạy thử)."""
+        seg = sorted(((k, m) for k, m in self.metas().items() if k.startswith("sanbay5")), key=lambda x: (not x[1].get("mac_dinh"), x[1].get("thu_tu", 99)))
+        return seg[0][1] if seg else None
+
+    def path(self, name):
+        if not name or not AI_FILE_RE.match(name):
+            return None
+        for d in (AI_DIR, APP_DIR / "vendor" / "ai"):               # thư mục chung, hoặc đi kèm bản app (máy dev)
+            if (d / name).is_file():
+                return d / name
+        return None
+
+    def missing(self):
+        need = []
+        for m in self.metas().values():
+            for t in self.files(m):
+                f = self.path(t["file"])
+                if not f or (t.get("kich_thuoc") and f.stat().st_size != t["kich_thuoc"]):
+                    need.append(t)
+        return need
+
+    def ensure(self):
+        if not self.lock.acquire(blocking=False):
+            return
+        try:
+            if not self.metas():
+                self.info.update(trang_thai="khong_co"); return
+            need = self.missing()
+            if not need:
+                self.info.update(trang_thai="co", phan_tram=100, loi=None); return
+            self.info.update(trang_thai="dang_tai", phan_tram=0, loi=None)
+            AI_DIR.mkdir(parents=True, exist_ok=True)
+            total = sum(t.get("kich_thuoc") or 0 for t in need); done = 0
+            for t in need:
+                self.info["file"] = t["file"]
+                tmp = AI_DIR / (t["file"] + ".tai"); h = hashlib.sha256()
+                with UPD._open("phat_hanh/ai/" + t["file"], timeout=60) as r, open(tmp, "wb") as f:
+                    while True:
+                        b = r.read(1 << 20)
+                        if not b:
+                            break
+                        f.write(b); h.update(b); done += len(b)
+                        if total:
+                            self.info["phan_tram"] = min(99, int(done * 100 / total))
+                if t.get("sha256") and h.hexdigest() != t["sha256"]:
+                    tmp.unlink(missing_ok=True)
+                    raise RuntimeError("mã băm không khớp, file tải về bị hỏng")
+                os.replace(tmp, AI_DIR / t["file"])
+                log("da tai model AI", t["file"])
+            self.info.update(trang_thai="co", phan_tram=100)
+        except Exception as e:
+            self.info.update(trang_thai="loi", loi=f"Chưa tải được model AI ({type(e).__name__}). Cần Internet; bấm Thử lại hoặc mở lại app.")
+            log("tai model AI loi:", repr(e))
+        finally:
+            self.lock.release()
+
+
+AI = AiModel()
 EXIT_CODE = {"code": 0}
 
 
 class Handler(SimpleHTTPRequestHandler):
-    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".wasm": "application/wasm", ".js": "text/javascript"}
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".wasm": "application/wasm", ".js": "text/javascript", ".mjs": "text/javascript"}
 
     def __init__(self, *a, **k):
         super().__init__(*a, directory=str(APP_DIR), **k)
 
     def log_message(self, *a):
         pass
+
+    def end_headers(self):
+        # Cách ly trang (crossOriginIsolated) để onnxruntime-web chạy AI bằng nhiều luồng CPU (cần SharedArrayBuffer).
+        # credentialless: ảnh nền bản đồ, font từ máy chủ khác vẫn tải được (gửi không kèm cookie).
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+        self.send_header("Cross-Origin-Embedder-Policy", "credentialless")
+        super().end_headers()
 
     def send_json(self, code, obj):
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
@@ -263,6 +373,19 @@ class Handler(SimpleHTTPRequestHandler):
             ctype = "application/json; charset=utf-8" if store == "lab" else ((f.with_suffix(".type").read_text() if f.with_suffix(".type").is_file() else "") or "application/octet-stream")
             self.send_response(200); self.send_header("Content-Type", ctype); self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(data); return
+        if p == "/api/app/ai":
+            return self.send_json(200, {**AI.info, "meta": AI.meta(), "metas": AI.metas()})
+        m = re.match(r"^/vendor/ai/([^/]+\.onnx)$", p)
+        if m:
+            f = AI.path(m.group(1))
+            if not f:
+                return self.send_json(404, {"loi": "chưa có model"})
+            size = f.stat().st_size
+            self.send_response(200); self.send_header("Content-Type", "application/octet-stream"); self.send_header("Content-Length", str(size))
+            self.send_header("Cache-Control", "no-store"); self.end_headers()
+            with open(f, "rb") as fh:
+                shutil.copyfileobj(fh, self.wfile, 1 << 20)
+            return None
         if p.startswith(("/vendor/", "/mau/")):
             return super().do_GET()
         self.send_error(404)
@@ -353,6 +476,9 @@ class Handler(SimpleHTTPRequestHandler):
             target.mkdir(parents=True, exist_ok=True)
             subprocess.Popen(["explorer.exe", str(target)])
             return self.send_json(200, {"ok": True})
+        if p == "/api/app/ai/tai":
+            threading.Thread(target=AI.ensure, daemon=True).start()
+            return self.send_json(200, {"ok": True})
         if p == "/api/app/capnhat/kiem_tra":
             return self.send_json(200, {**UPD.check(), "bo_qua": settings().get("bo_qua", [])})
         if p == "/api/app/capnhat/tai":
@@ -390,6 +516,7 @@ def main():
     SERVER = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     log(f"app {PHIEN_BAN} chay o cong {port}")
     threading.Thread(target=UPD.check, daemon=True).start()       # kiểm tra cập nhật nền khi mở app
+    threading.Thread(target=AI.ensure, daemon=True).start()        # thiếu model AI của bản này thì tải nền
     if "--cha" in sys.argv:                                         # cửa sổ app tắt bất thường -> máy chủ tự tắt theo
         threading.Thread(target=watch_parent, args=(int(sys.argv[sys.argv.index("--cha") + 1]),), daemon=True).start()
     try:

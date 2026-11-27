@@ -1,86 +1,177 @@
-/* ============================== Hệ tọa độ: WGS 84, VN-2000, UTM, Web Mercator (không cần thư viện ngoài) ============================== */
-// Ellipsoid WGS 84 (VN-2000 cũng dùng ellipsoid này, chỉ khác gốc datum -> dịch bằng 7 tham số).
+/* ============================== Hệ tọa độ: WGS 84, UTM, Web Mercator, hệ Việt Nam (VN-2000, Hà Nội 1972, Indian 1960), hệ tự định nghĩa ==============================
+   Không cần thư viện ngoài. Bảng CRS_VN (0_crs_vn.js) sinh từ PROJ; GeoTIFF tự định nghĩa hệ (không mã EPSG) được đăng ký vào CRS_TUY khi nạp ảnh. */
 const GEO_A = 6378137, GEO_F = 1 / 298.257223563, GEO_E2 = GEO_F * (2 - GEO_F), GEO_EP2 = GEO_E2 / (1 - GEO_E2);
+const ELL_WGS = {a: GEO_A, e2: GEO_E2};
+const ellOf = ell => { if (!ell) return ELL_WGS; const f = 1 / ell[1]; return {a: ell[0], e2: f * (2 - f)}; };
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 // EPSG:4756 -> WGS 84, quy ước position vector (như +towgs84 của PROJ): dx, dy, dz (m), rx, ry, rz (giây), ds (ppm)
 const VN2000_TOWGS84 = [-191.90441429, -39.30318279, -111.45032835, 0.00928836, -0.01975479, 0.00427372, 0.252906278];
 const GCS_VN2000 = 'GEOGCS["GCS_VN_2000",DATUM["D_Vietnam_2000",SPHEROID["WGS_1984",6378137.0,298.257223563]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]]';
 const tmWkt = (name, gcs, cm, k0, fn) => `PROJCS["${name}",${gcs},PROJECTION["Transverse_Mercator"],PARAMETER["False_Easting",500000.0],PARAMETER["False_Northing",${fn.toFixed(1)}],PARAMETER["Central_Meridian",${cm.toFixed(1)}],PARAMETER["Scale_Factor",${k0}],PARAMETER["Latitude_Of_Origin",0.0],UNIT["Meter",1.0]]`;
-/* Các hệ hỗ trợ đổi qua lại. Trả null nếu chưa hỗ trợ. */
+const CRS_TUY = {};                                       // 'TUY:<n>' -> định nghĩa hệ đọc từ GeoTIFF tự định nghĩa
+const laMaEpsg = epsg => /^\d+$/.test(String(epsg ?? ''));
+const nhanHe = epsg => epsg == null || epsg === '' ? 'không có' : laMaEpsg(epsg) ? `EPSG:${epsg}` : 'tự định nghĩa trong file';
+/* Các hệ hỗ trợ đổi qua lại. Trả null nếu chưa hỗ trợ. Mỗi hệ: name, geog | merc | tm {cm, lat0, k0, fe, fn}, ell, towgs84, wkt. */
 function crsDef(epsg){
+  if (epsg != null && !laMaEpsg(epsg)) {
+    if (!CRS_TUY[epsg] && typeof images !== 'undefined')   // ảnh khôi phục từ máy: định nghĩa nằm trong geo.tuy
+      for (const im of images.values()) if (im.geo?.epsg === epsg && im.geo.tuy) { CRS_TUY[epsg] = im.geo.tuy; break; }
+    return CRS_TUY[epsg] || null;
+  }
   epsg = +epsg;
-  if (epsg === 4326) return {name: 'WGS 84 (độ)', geog: true, datum: 'wgs84'};
-  if (epsg === 4756) return {name: 'VN-2000 (độ)', geog: true, datum: 'vn2000', wkt: GCS_VN2000};
-  if (epsg === 3857) return {name: 'WGS 84 / Web Mercator', merc: true, datum: 'wgs84'};
+  if (epsg === 4326) return {name: 'WGS 84 (độ)', geog: true};
+  if (epsg === 3857) return {name: 'WGS 84 / Web Mercator', merc: true};
   let m = /^32([67])(\d{2})$/.exec(String(epsg));
   if (m && +m[2] >= 1 && +m[2] <= 60) {
     const z = +m[2], north = m[1] === '6';
-    return {name: `WGS 84 / UTM ${z}${north ? 'N' : 'S'}`, datum: 'wgs84', tm: {cm: -183 + 6 * z, k0: 0.9996, fe: 500000, fn: north ? 0 : 10000000}};
+    return {name: `WGS 84 / UTM ${z}${north ? 'N' : 'S'}`, tm: {cm: -183 + 6 * z, lat0: 0, k0: 0.9996, fe: 500000, fn: north ? 0 : 10000000}};
   }
-  const VN = {3405: 48, 3406: 49};
-  if (VN[epsg]) {
-    const z = VN[epsg], cm = -183 + 6 * z;
-    return {name: `VN-2000 / UTM ${z}N`, datum: 'vn2000', tm: {cm, k0: 0.9996, fe: 500000, fn: 0}, wkt: tmWkt(`VN_2000_UTM_Zone_${z}N`, GCS_VN2000, cm, 0.9996, 0)};
-  }
+  const v = typeof CRS_VN !== 'undefined' && CRS_VN[epsg];
+  if (v) return {name: v.ten, geog: v.geog, tm: v.tm, ell: v.ell, towgs84: v.towgs84, wkt: v.wkt, sai_so_m: v.sai_so_m};
   return null;
 }
 const OUT_CRS = [4326, 32648, 32649, 3405, 3406, 4756, 3857];
-/* Transverse Mercator theo công thức Snyder (USGS PP 1395), sai số cỡ mm trong múi chiếu. */
-function tmFwd(lat, lon, p){
-  const e2 = GEO_E2, e4 = e2 * e2, e6 = e4 * e2, ph = lat * D2R;
-  const s = Math.sin(ph), c = Math.cos(ph), t = Math.tan(ph);
-  const N = GEO_A / Math.sqrt(1 - e2 * s * s), T = t * t, C = GEO_EP2 * c * c, A = (lon - p.cm) * D2R * c;
-  const M = GEO_A * ((1 - e2 / 4 - 3 * e4 / 64 - 5 * e6 / 256) * ph - (3 * e2 / 8 + 3 * e4 / 32 + 45 * e6 / 1024) * Math.sin(2 * ph)
+/* Transverse Mercator theo công thức Snyder (USGS PP 1395), sai số cỡ mm trong múi chiếu; ellipsoid tùy hệ. */
+function tmM(ph, e2, a){
+  const e4 = e2 * e2, e6 = e4 * e2;
+  return a * ((1 - e2 / 4 - 3 * e4 / 64 - 5 * e6 / 256) * ph - (3 * e2 / 8 + 3 * e4 / 32 + 45 * e6 / 1024) * Math.sin(2 * ph)
     + (15 * e4 / 256 + 45 * e6 / 1024) * Math.sin(4 * ph) - (35 * e6 / 3072) * Math.sin(6 * ph));
-  const x = p.fe + p.k0 * N * (A + (1 - T + C) * A ** 3 / 6 + (5 - 18 * T + T * T + 72 * C - 58 * GEO_EP2) * A ** 5 / 120);
-  const y = p.fn + p.k0 * (M + N * t * (A * A / 2 + (5 - T + 9 * C + 4 * C * C) * A ** 4 / 24 + (61 - 58 * T + T * T + 600 * C - 330 * GEO_EP2) * A ** 6 / 720));
+}
+function tmFwd(lat, lon, p, E = ELL_WGS){
+  const a = E.a, e2 = E.e2, ep2 = e2 / (1 - e2), ph = lat * D2R;
+  const s = Math.sin(ph), c = Math.cos(ph), t = Math.tan(ph);
+  const N = a / Math.sqrt(1 - e2 * s * s), T = t * t, C = ep2 * c * c, A = (lon - p.cm) * D2R * c;
+  const M = tmM(ph, e2, a), M0 = p.lat0 ? tmM(p.lat0 * D2R, e2, a) : 0;
+  const x = p.fe + p.k0 * N * (A + (1 - T + C) * A ** 3 / 6 + (5 - 18 * T + T * T + 72 * C - 58 * ep2) * A ** 5 / 120);
+  const y = p.fn + p.k0 * (M - M0 + N * t * (A * A / 2 + (5 - T + 9 * C + 4 * C * C) * A ** 4 / 24 + (61 - 58 * T + T * T + 600 * C - 330 * ep2) * A ** 6 / 720));
   return [x, y];
 }
-function tmInv(x, y, p){
-  const e2 = GEO_E2, e4 = e2 * e2, e6 = e4 * e2;
-  const M = (y - p.fn) / p.k0, mu = M / (GEO_A * (1 - e2 / 4 - 3 * e4 / 64 - 5 * e6 / 256));
+function tmInv(x, y, p, E = ELL_WGS){
+  const a = E.a, e2 = E.e2, ep2 = e2 / (1 - e2), e4 = e2 * e2, e6 = e4 * e2;
+  const M0 = p.lat0 ? tmM(p.lat0 * D2R, e2, a) : 0;
+  const M = M0 + (y - p.fn) / p.k0, mu = M / (a * (1 - e2 / 4 - 3 * e4 / 64 - 5 * e6 / 256));
   const e1 = (1 - Math.sqrt(1 - e2)) / (1 + Math.sqrt(1 - e2));
   const p1 = mu + (3 * e1 / 2 - 27 * e1 ** 3 / 32) * Math.sin(2 * mu) + (21 * e1 * e1 / 16 - 55 * e1 ** 4 / 32) * Math.sin(4 * mu)
     + (151 * e1 ** 3 / 96) * Math.sin(6 * mu) + (1097 * e1 ** 4 / 512) * Math.sin(8 * mu);
   const s = Math.sin(p1), c = Math.cos(p1), t = Math.tan(p1);
-  const C1 = GEO_EP2 * c * c, T1 = t * t, N1 = GEO_A / Math.sqrt(1 - e2 * s * s), R1 = GEO_A * (1 - e2) / (1 - e2 * s * s) ** 1.5;
+  const C1 = ep2 * c * c, T1 = t * t, N1 = a / Math.sqrt(1 - e2 * s * s), R1 = a * (1 - e2) / (1 - e2 * s * s) ** 1.5;
   const D = (x - p.fe) / (N1 * p.k0);
-  const lat = p1 - (N1 * t / R1) * (D * D / 2 - (5 + 3 * T1 + 10 * C1 - 4 * C1 * C1 - 9 * GEO_EP2) * D ** 4 / 24
-    + (61 + 90 * T1 + 298 * C1 + 45 * T1 * T1 - 252 * GEO_EP2 - 3 * C1 * C1) * D ** 6 / 720);
-  const lon = p.cm * D2R + (D - (1 + 2 * T1 + C1) * D ** 3 / 6 + (5 - 2 * C1 + 28 * T1 - 3 * C1 * C1 + 8 * GEO_EP2 + 24 * T1 * T1) * D ** 5 / 120) / c;
+  const lat = p1 - (N1 * t / R1) * (D * D / 2 - (5 + 3 * T1 + 10 * C1 - 4 * C1 * C1 - 9 * ep2) * D ** 4 / 24
+    + (61 + 90 * T1 + 298 * C1 + 45 * T1 * T1 - 252 * ep2 - 3 * C1 * C1) * D ** 6 / 720);
+  const lon = p.cm * D2R + (D - (1 + 2 * T1 + C1) * D ** 3 / 6 + (5 - 2 * C1 + 28 * T1 - 3 * C1 * C1 + 8 * ep2 + 24 * T1 * T1) * D ** 5 / 120) / c;
   return [lat * R2D, lon * R2D];
 }
-/* Dịch datum 7 tham số qua tọa độ địa tâm (độ cao lấy 0). */
-function helmert([lon, lat], prm, inverse){
+/* Dịch datum 7 tham số qua tọa độ địa tâm (độ cao lấy 0). Chiều thuận: datum hệ (ellipsoid E) -> WGS 84; nghịch: WGS 84 -> datum hệ. */
+function helmert([lon, lat], prm, inverse, E = ELL_WGS){
+  const Ei = inverse ? ELL_WGS : E, Eo = inverse ? E : ELL_WGS;
   const ph = lat * D2R, la = lon * D2R, s = Math.sin(ph);
-  const N = GEO_A / Math.sqrt(1 - GEO_E2 * s * s);
-  const X = N * Math.cos(ph) * Math.cos(la), Y = N * Math.cos(ph) * Math.sin(la), Z = N * (1 - GEO_E2) * s;
+  const N = Ei.a / Math.sqrt(1 - Ei.e2 * s * s);
+  const X = N * Math.cos(ph) * Math.cos(la), Y = N * Math.cos(ph) * Math.sin(la), Z = N * (1 - Ei.e2) * s;
   const k = inverse ? -1 : 1, AS = Math.PI / 648000;
   const [tx, ty, tz] = prm.slice(0, 3).map(v => v * k), [rx, ry, rz] = prm.slice(3, 6).map(v => v * AS * k), sc = 1 + prm[6] * 1e-6 * k;
   const X2 = tx + sc * (X - rz * Y + ry * Z), Y2 = ty + sc * (rz * X + Y - rx * Z), Z2 = tz + sc * (-ry * X + rx * Y + Z);
   const pp = Math.hypot(X2, Y2), lon2 = Math.atan2(Y2, X2);
-  let lat2 = Math.atan2(Z2, pp * (1 - GEO_E2));
+  let lat2 = Math.atan2(Z2, pp * (1 - Eo.e2));
   for (let i = 0; i < 6; i++) {
-    const n = GEO_A / Math.sqrt(1 - GEO_E2 * Math.sin(lat2) ** 2), h = pp / Math.cos(lat2) - n;
-    lat2 = Math.atan2(Z2, pp * (1 - GEO_E2 * n / (n + h)));
+    const n = Eo.a / Math.sqrt(1 - Eo.e2 * Math.sin(lat2) ** 2), h = pp / Math.cos(lat2) - n;
+    lat2 = Math.atan2(Z2, pp * (1 - Eo.e2 * n / (n + h)));
   }
   return [lon2 * R2D, lat2 * R2D];
 }
 /* [x, y] trong hệ epsg -> [kinh độ, vĩ độ] WGS 84, và ngược lại. */
 function toWgs(epsg, [x, y]){
   const d = crsDef(epsg); if (!d) return null;
+  const E = ellOf(d.ell);
   let ll;
   if (d.geog) ll = [x, y];
   else if (d.merc) ll = [x / GEO_A * R2D, (2 * Math.atan(Math.exp(y / GEO_A)) - Math.PI / 2) * R2D];
-  else { const [la, lo] = tmInv(x, y, d.tm); ll = [lo, la]; }
-  return d.datum === 'vn2000' ? helmert(ll, VN2000_TOWGS84, false) : ll;
+  else { const [la, lo] = tmInv(x, y, d.tm, E); ll = [lo, la]; }
+  return d.towgs84 ? helmert(ll, d.towgs84, false, E) : ll;
 }
 function fromWgs(epsg, ll){
   const d = crsDef(epsg); if (!d) return null;
-  const [lon, lat] = d.datum === 'vn2000' ? helmert(ll, VN2000_TOWGS84, true) : ll;
+  const E = ellOf(d.ell);
+  const [lon, lat] = d.towgs84 ? helmert(ll, d.towgs84, true, E) : ll;
   if (d.geog) return [lon, lat];
   if (d.merc) return [lon * D2R * GEO_A, Math.log(Math.tan(Math.PI / 4 + lat * D2R / 2)) * GEO_A];
-  return tmFwd(lat, lon, d.tm);
+  return tmFwd(lat, lon, d.tm, E);
+}
+/* Hệ có đổi được tọa độ (tính kinh vĩ độ, đổi hệ, định vị) không: cần biết phép chiếu, không chỉ có .prj. */
+const heDoiDuoc = epsg => { const d = crsDef(epsg); return !!(d && (d.geog || d.merc || d.tm)); };
+
+/* ============================== Đọc hệ tọa độ trong GeoTIFF (GeoKey) ==============================
+   Mã EPSG chuẩn: dùng thẳng. Hệ tự định nghĩa (mã 32767, ví dụ VN-2000 theo kinh tuyến trục tỉnh không có mã EPSG):
+   đọc tham số phép chiếu, datum, ellipsoid trong file; nếu trùng một hệ có mã thì quy về mã đó, nếu không thì đăng ký 'TUY:<n>'
+   kèm .prj dựng từ tham số (hoặc chuỗi ESRI PE do GDAL ghi sẵn) và giữ nguyên khóa GeoKey gốc để mask xuất ra cùng hệ với ảnh. */
+function docGeoKeys(fd){
+  const dir = fd?.GeoKeyDirectory; if (!dir || dir.length < 4) return null;
+  const dbl = fd.GeoDoubleParams ? Array.from(fd.GeoDoubleParams) : [], asc = fd.GeoAsciiParams ? String(fd.GeoAsciiParams) : '';
+  const k = {};
+  for (let j = 0; j < dir[3] && 4 + j * 4 + 3 < dir.length; j++) {
+    const i = 4 + j * 4, id = dir[i], loc = dir[i + 1], n = dir[i + 2], off = dir[i + 3];
+    k[id] = loc === 0 ? off : loc === 34736 ? (n === 1 ? dbl[off] : dbl.slice(off, off + n)) : loc === 34737 ? asc.slice(off, off + n).replace(/\|$/, '') : null;
+  }
+  return {k, raw: {dir: Array.from(dir), dbl, asc}};
+}
+const ELL_MA = {7030: [6378137, 298.257223563], 7024: [6378245, 298.3], 7015: [6377276.345, 300.8017], 7043: [6378135, 298.26], 7022: [6378388, 297]};
+const DATUM_MA = {6326: 4326, 6756: 4756, 6147: 4147, 6131: 4131};
+const dmsVN = v => { const a = Math.abs(v), d = Math.floor(a + 1e-9), m = Math.round((a - d) * 60 * 100) / 100; return `${v < 0 ? '-' : ''}${d}°${m ? String(m).padStart(2, '0') + '′' : ''}`; };
+function heTuGeoTiff(fd){
+  const G = docGeoKeys(fd); if (!G) return {epsg: null};
+  const k = G.k, model = k[1024], pcs = k[3072], gcs = k[2048];
+  const ma = model === 2 ? gcs : (pcs ?? gcs);
+  if (ma && ma !== 32767) return {epsg: ma};
+  // --- tự định nghĩa ---
+  const cit = [k[3073], k[1026], k[2049]].filter(x => typeof x === 'string' && x.trim() && !/^\s*unknown\s*\|?\s*$/i.test(x));       // GDAL hay ghi 'unknown'
+  const pe = cit.map(c => /ESRI PE String = (.+)$/s.exec(c)?.[1]).find(Boolean);
+  const peNum = (w, n) => { const m = new RegExp(`PARAMETER\\["${n}",(-?[\\d.eE+-]+)\\]`, 'i').exec(w || ''); return m ? +m[1] : undefined; };
+  // ellipsoid + datum
+  let base = gcs && gcs !== 32767 ? crsDef(gcs) : null, ell, towgs84, gcsWkt;
+  if (!base && DATUM_MA[k[2050]]) base = crsDef(DATUM_MA[k[2050]]);
+  if (base) { ell = base.ell || [GEO_A, 1 / GEO_F]; towgs84 = base.towgs84; gcsWkt = base.wkt || GCS_WGS84; }
+  else {
+    ell = ELL_MA[k[2056]] || (k[2057] ? [k[2057], k[2059] || (k[2058] ? k[2057] / (k[2057] - k[2058]) : 298.257223563)] : null);
+    const sp = /SPHEROID\["[^"]*",([\d.]+),([\d.]+)\]/.exec(pe || ''); if (!ell && sp) ell = [+sp[1], +sp[2]];
+    ell = ell || [GEO_A, 1 / GEO_F];
+    const t = k[2062]; if (Array.isArray(t) && t.length >= 3) towgs84 = [...t, 0, 0, 0, 0].slice(0, 7);
+    if (towgs84 && Math.abs(towgs84[0] - VN2000_TOWGS84[0]) < 2 && Math.abs(towgs84[1] - VN2000_TOWGS84[1]) < 2) towgs84 = VN2000_TOWGS84;
+    const vn = towgs84 === VN2000_TOWGS84 || /VN[-_ ]?2000|Vietnam/i.test(cit.join(' '));
+    if (vn) towgs84 = VN2000_TOWGS84;
+    gcsWkt = vn ? GCS_VN2000 : (Math.abs(ell[0] - GEO_A) < 0.01 && !towgs84 ? GCS_WGS84
+      : `GEOGCS["GCS_Tu_dinh_nghia",DATUM["D_Tu_dinh_nghia",SPHEROID["Ellipsoid",${ell[0]},${ell[1]}]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]]`);
+  }
+  const gcsTen = /GEOGCS\["([^"]+)"/.exec(gcsWkt)?.[1].replace(/^GCS_/, '').replace(/_/g, ' ') || 'tự định nghĩa';
+  let tm = null, canh = '';
+  if (model === 2) { /* hệ độ */ }
+  else if (k[3075] === 1 || /Transverse_Mercator/i.test(pe || '')) {
+    tm = {cm: k[3080] ?? k[3088] ?? k[3084] ?? peNum(pe, 'Central_Meridian'), lat0: k[3081] ?? k[3089] ?? k[3085] ?? peNum(pe, 'Latitude_Of_Origin') ?? 0,
+          k0: k[3092] ?? k[3093] ?? peNum(pe, 'Scale_Factor') ?? 1, fe: k[3082] ?? peNum(pe, 'False_Easting') ?? 0, fn: k[3083] ?? peNum(pe, 'False_Northing') ?? 0};
+    if (tm.cm == null) { tm = null; canh = 'thiếu kinh tuyến trục'; }
+    if (k[3076] && k[3076] !== 9001) { tm = null; canh = 'đơn vị không phải mét'; }
+  } else canh = 'phép chiếu chưa hỗ trợ đổi tọa độ (vẫn giữ nguyên hệ khi xuất)';
+  // trùng hệ có mã EPSG thì dùng mã đó (.prj chuẩn, QGIS nhận đúng tên)
+  const cung = (a, b, e) => Math.abs(a - b) <= e;
+  const datumCung = d => (d.towgs84 || null) === (towgs84 || null) || (d.towgs84 && towgs84 && d.towgs84.every((v, i) => cung(v, towgs84[i], 1e-3)));
+  const ellCung = d => { const e = d.ell || [GEO_A, 1 / GEO_F]; return cung(e[0], ell[0], 0.01) && cung(e[1], ell[1], 1e-6); };
+  if (tm) {
+    const ung = [...Object.keys(typeof CRS_VN !== 'undefined' ? CRS_VN : {}).map(Number), ...Array.from({length: 120}, (_, i) => (i < 60 ? 32601 : 32641) + i)];
+    for (const c of ung) {
+      const d = crsDef(c); if (!d?.tm) continue;
+      const p = d.tm;
+      if (cung(p.cm, tm.cm, 1e-7) && cung(p.lat0 || 0, tm.lat0, 1e-7) && cung(p.k0, tm.k0, 1e-9) && cung(p.fe, tm.fe, 1e-3) && cung(p.fn, tm.fn, 1e-3) && ellCung(d) && datumCung(d)) return {epsg: c, quy_ve: true, gk_raw: G.raw};
+    }
+  } else if (model === 2) {
+    for (const c of [4326, 4756, 4147, 4131]) { const d = crsDef(c); if (ellCung(d) && datumCung(d)) return {epsg: c, quy_ve: true, gk_raw: G.raw}; }
+  }
+  // tên hệ: bỏ các chuỗi mô tả máy ghi (ESRI PE, "GCS Name = ... Datum = ..." của GDAL), không có thì tự đặt theo tham số
+  const tenGon = (cit.find(c => !/ESRI PE String|^\s*(GCS Name|Datum|Ellipsoid|Primem)\s*=/i.test(c)) || '').replace(/\|/g, ' ').trim();
+  const ten = tenGon || (tm ? `${gcsTen} / TM kinh tuyến trục ${dmsVN(tm.cm)}, k0 ${tm.k0}` : gcsTen);
+  const wkt = pe || (model === 2 ? gcsWkt : tm ? `PROJCS["${(tenGon || `${gcsTen} TM ${tm.cm}`).replace(/[^\w.-]+/g, '_')}",${gcsWkt},PROJECTION["Transverse_Mercator"],PARAMETER["False_Easting",${tm.fe}],PARAMETER["False_Northing",${tm.fn}],PARAMETER["Central_Meridian",${tm.cm}],PARAMETER["Scale_Factor",${tm.k0}],PARAMETER["Latitude_Of_Origin",${tm.lat0}],UNIT["Meter",1.0]]` : null);
+  const def = {name: ten, geog: model === 2, tm: tm || undefined, ell, towgs84, wkt, tu_dinh_nghia: true, canh};
+  let h = 0; for (const ch of JSON.stringify(G.raw)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const id = 'TUY:' + h.toString(36);
+  CRS_TUY[id] = def;
+  return {epsg: id, tuy: def, gk_raw: G.raw};
 }
 const utmFor = (lon, lat) => (lat >= 0 ? 32600 : 32700) + Math.min(60, Math.max(1, Math.floor((lon + 180) / 6) + 1));
 
@@ -88,6 +179,24 @@ const utmFor = (lon, lat) => (lat >= 0 ? 32600 : 32700) + Math.min(60, Math.max(
 const gtOf = geo => geo.gt || [geo.ox, geo.rx, 0, geo.oy, 0, geo.ry];
 const gtApply = (g, [c, r]) => [g[0] + c * g[1] + r * g[2], g[3] + c * g[4] + r * g[5]];
 const gtPixSize = g => Math.sqrt(Math.abs(g[1] * g[5] - g[2] * g[4]));
+/* Thông số ảnh đọc từ tọa độ: tên hệ, cỡ pixel (đơn vị hệ và quy ra mét mặt đất), phạm vi, góc trên trái, góc xoay, tâm ảnh WGS 84.
+   Hệ độ (4326, VN-2000 độ) và Web Mercator được quy ra mét thật theo vĩ độ tâm ảnh. */
+function geoThongSo(geo, w, h){
+  if (!geo) return null;
+  const g = gtOf(geo), def = geo.epsg ? crsDef(geo.epsg) : null;
+  const geog = def ? !!def.geog : (+geo.epsg >= 4000 && +geo.epsg < 5000);
+  const tam = gtApply(g, [w / 2, h / 2]), ll = heDoiDuoc(geo.epsg) ? toWgs(geo.epsg, tam) : (geog ? tam : null);
+  const lat = ll ? ll[1] : 0, cl = Math.cos(lat * D2R);
+  const [kx, ky] = geog ? [111320 * cl, 110574] : def?.merc ? [cl, cl] : [1, 1];      // đơn vị hệ -> mét mặt đất
+  const sx = Math.hypot(g[1], g[4]), sy = Math.hypot(g[2], g[5]);
+  const mx = Math.hypot(g[1] * kx, g[4] * ky), my = Math.hypot(g[2] * kx, g[5] * ky);
+  const xoay = Math.atan2(g[4], g[1]) / D2R;
+  return {epsg: geo.epsg || null, ten: def?.name || null, ho_tro: !!def, geog, sx, sy, mx, my, rongM: mx * w, caoM: my * h,
+          goc: [g[0], g[3]], xoay: Math.abs(xoay) > 0.01 ? xoay : 0, ll};
+}
+const soVN = (v, d) => (+v).toLocaleString('vi-VN', {minimumFractionDigits: d, maximumFractionDigits: d});
+const doDaiVN = m => m >= 1000 ? soVN(m / 1000, 2) + ' km' : soVN(m, 0) + ' m';
+const mPxVN = m => soVN(m, m < 1 ? 2 : m < 10 ? 1 : 0);
 function solveN(A, b){                                  // khử Gauss có chọn trụ; null nếu suy biến
   const n = b.length, M = A.map((row, i) => [...row, b[i]]);
   for (let i = 0; i < n; i++) {
@@ -138,7 +247,7 @@ function reprojectGT(g, w, h, from, to){
   const toM = crsDef(to).geog ? 111320 : 1;
   return {gt: f.gt, maxErrM: Math.max(...f.res) * toM};
 }
-const realGeo = geo => !!(geo && geo.epsg && crsDef(geo.epsg) && (geo.src === 'tif' || geo.src === 'georef'));
+const realGeo = geo => !!(geo && geo.epsg && heDoiDuoc(geo.epsg) && (geo.src === 'tif' || geo.src === 'georef'));
 const fmtLL = ([lon, lat]) => `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
 function parseLL(s){
   const n = String(s || '').replace(/[°NEne]/g, ' ').match(/-?\d+(?:[.,]\d+)?/g);

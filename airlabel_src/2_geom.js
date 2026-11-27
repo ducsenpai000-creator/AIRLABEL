@@ -116,8 +116,16 @@ function runQC(img, recs){
   if (cfg.zone) {
     if (!img.zone) E('Chưa khai báo vùng sân bay: chọn Có ranh giới, Toàn trong hoặc Toàn ngoài.');
     else if (img.zone === 'polygon' && !zoneRecs(recs).length) E('Đã chọn “Có ranh giới” nhưng chưa vẽ ranh giới sân bay (công cụ S).');
+    zoneRecs(recs).forEach(r => {                     // ranh giới sân bay (AOI) tối đa 20 nút: nhiều nút làm kéo chỉnh nặng máy
+      const n = polysOf(r.geom).reduce((s, p) => s + p.reduce((t, ring) => t + Math.max(0, ring.length - 1), 0), 0);
+      if (n > 20) Wn(`Ranh giới sân bay có ${n} nút, quy định tối đa 20 nút: chọn ranh giới rồi giữ chuột phải rê qua các nút thừa để xóa.`, r.fid);
+    });
   }
-  if (img.geo && !img.geo.epsg) E('GeoTIFF không có mã EPSG nên không tạo được file .prj đúng hệ tọa độ ảnh.');
+  if (img.geo && !img.geo.epsg) E('GeoTIFF không ghi hệ tọa độ nên không tạo được file .prj đúng hệ tọa độ ảnh.');
+  else if (img.geo?.epsg && !prjFor(exportGeo(img).epsg)) E(`App chưa có định nghĩa ${nhanHe(img.geo.epsg)} nên gói xuất sẽ thiếu file .prj (Quy trình V2 mục 8.4). Báo người phụ trách để bổ sung hệ này.`);
+  // Diện tích tối thiểu của lớp đặt theo ảnh dự án (file ghi 0,665 m/px): ảnh có tọa độ thật khác độ phân giải thì quy đổi để giữ đúng diện tích mặt đất
+  const ts = realGeo(img.geo) ? geoThongSo(img.geo, img.w, img.h) : null, GSD_CHUAN = 0.665;
+  const heSoMin = ts ? Math.min(20, Math.max(0.05, (GSD_CHUAN * GSD_CHUAN) / (ts.mx * ts.my))) : 1;
   const present = new Set(cls.map(r => r.cls));
   const notRev = cfg.classes.filter(c => !present.has(c.num) && !img.reviewed.includes(c.num));
   if (notRev.length) E(`Chưa xác nhận đã rà ${notRev.length} lớp: ${notRev.slice(0, 6).map(c => c.code).join(', ')}${notRev.length > 6 ? '…' : ''} (tab Lớp).`);
@@ -132,7 +140,10 @@ function runQC(img, recs){
     if (bad || area <= 0) { E(`Vùng #${r.fid} (${c.code}) không phải polygon hợp lệ.`, r.fid); return; }
     if (c.geom === 'bbox') { const q = bboxRatio(r.geom); if (q < 0.85) E(`#${r.fid} ${c.code}: khung không phải hình chữ nhật xoay (tỷ lệ ${nf1.format(q)} < 0,85). Dùng nút “Ép khung xoay”.`, r.fid); }
     if (c.ev === 'bat_buoc' && !String(r.xacminh || '').trim()) E(`#${r.fid} ${c.code}: lớp bắt buộc bằng chứng nhưng XACMINH đang trống.`, r.fid);
-    if (c.min && area < c.min) Wn(`#${r.fid} ${c.code}: mảnh nhỏ ${nf0.format(area)} px² < ${c.min} px² tối thiểu.`, r.fid);
+    const minPx = c.min * heSoMin;
+    if (c.min && area < minPx) Wn(Math.abs(heSoMin - 1) > 0.05
+      ? `#${r.fid} ${c.code}: mảnh nhỏ ${nf0.format(area)} px² (≈ ${nf1.format(area * ts.mx * ts.my)} m²) < tối thiểu ${nf0.format(minPx)} px² (≈ ${nf1.format(c.min * GSD_CHUAN * GSD_CHUAN)} m², quy theo độ phân giải ảnh).`
+      : `#${r.fid} ${c.code}: mảnh nhỏ ${nf0.format(area)} px² < ${c.min} px² tối thiểu.`, r.fid);
     const bb = geomBBox(r.geom);
     if (bb[0] < -0.5 || bb[1] < -0.5 || bb[2] > img.w + 0.5 || bb[3] > img.h + 0.5) Wn(`#${r.fid} ${c.code}: có phần nằm ngoài khung ảnh.`, r.fid);
     const z = zoneFor(img, r.geom, zp);

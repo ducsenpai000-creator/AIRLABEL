@@ -15,7 +15,9 @@ PY_SRC = Path(r"D:\LABEL\apps\Python312")
 VCRT = [Path(r"D:\LABEL\bin") / n for n in ("vcruntime140.dll", "vcruntime140_1.dll")]
 SSL = [Path(r"D:\LABEL\bin") / n for n in ("libssl-3-x64.dll", "libcrypto-3-x64.dll")]
 REPO = "ducsenpai000-creator/AIRLABEL"
-OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / "dist"
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+KHONG_MODEL = "--khong_model" in sys.argv      # bộ cài nhẹ cho GitHub (giới hạn 100 MB/tệp): app tự tải model ở lần mở đầu
+OUT = Path(ARGS[0]) if ARGS else HERE / "dist"
 NOTES = HERE / "ghi_chu_phien_ban.json"
 LIB_SKIP = re.compile(r"(^|[\\/])(site-packages|test|tests|idlelib|tkinter|turtledemo|ensurepip|lib2to3|pydoc_data|__pycache__|venv)([\\/]|$)")
 DLL_SKIP = re.compile(r"(_d\.(pyd|dll)$|^_test|^_tkinter|^tcl|^tk|^python312\.dll$|\.ico$|^pyshellext|^_msi|^winsound)", re.I)
@@ -102,7 +104,7 @@ def app_files(dst, ver):
     shutil.copy2(TOOL / "airlabel.html", dst / "airlabel.html")
     shutil.copy2(HERE / "app_server.py", dst / "app_server.py")
     shutil.copy2(HERE / "AirLabel.pyw", dst / "AirLabel.pyw")          # bản cập nhật mang theo trình khởi động mới
-    shutil.copytree(TOOL / "vendor", dst / "vendor")
+    shutil.copytree(TOOL / "vendor", dst / "vendor", ignore=shutil.ignore_patterns("*.onnx"))   # model AI đi riêng (thư mục ai\\)
     shutil.copytree(TOOL / "mau", dst / "mau")
     (dst / "phien_ban.json").write_text(json.dumps({"phien_ban": ver}), encoding="utf-8")
     tok = (TOOL / "_bi_mat" / "github_token.txt")
@@ -132,13 +134,28 @@ def main():
     build_shell(vo, ver, root / "airlabel.ico", tmp)
     for f in vo.iterdir():
         shutil.copy2(f, root / f.name)
+    # Model AI: bộ cài kèm sẵn ở ai\\; gói cập nhật KHÔNG kèm (app tự tải phat_hanh/ai/<file> khi bản mới cần model khác)
+    (root / "ai").mkdir()
+    for meta_f in sorted((TOOL / "vendor" / "ai").glob("*.json")):
+        meta = json.loads(meta_f.read_text(encoding="utf-8"))
+        tep = list(meta["files"].values()) if isinstance(meta.get("files"), dict) else [meta]
+        for t in tep:
+            model = TOOL / "phat_hanh" / "ai" / t["file"]
+            if not model.is_file() or hashlib.sha256(model.read_bytes()).hexdigest() != t["sha256"]:
+                sys.exit(f"Thiếu hoặc sai mã băm model {model} (phải khớp {meta_f.name})")
+            if not KHONG_MODEL: shutil.copy2(model, root / "ai" / model.name)
     for old in OUT.glob("AirLabel_*"):
         old.unlink()
     full = OUT / f"AirLabel_CaiDat_{ver}.exe"; upd = OUT / f"AirLabel_app_{ver}.zip"
     zipdir(root, tmp / "goi_cai.zip")                        # nội dung thư mục cài, nhúng vào bộ cài exe
     build_setup(full, tmp / "goi_cai.zip", root / "airlabel.ico", tmp)
     zipdir(root / "app" / ver, upd)                          # gói cập nhật: nội dung thư mục app\<ver>\
-    notes = json.loads(NOTES.read_text(encoding="utf-8")).get(ver, []) if NOTES.is_file() else []
+    # ghi chú: gộp mọi bản mới hơn bản đang phát hành trên GitHub (phat_hanh/latest.json), bản cũ hơn ghi kèm số bản
+    allv = json.loads(NOTES.read_text(encoding="utf-8")) if NOTES.is_file() else {}
+    vt = lambda v: tuple(int(x) for x in v.split("."))
+    cu = TOOL / "phat_hanh" / "latest.json"; pv = json.loads(cu.read_text(encoding="utf-8"))["phien_ban"] if cu.is_file() else "0"
+    moi = sorted((v for v in allv if vt(pv) < vt(v) <= vt(ver)), key=vt, reverse=True)
+    notes = [t if v == ver else f"(Từ bản {v}) {t}" for v in moi for t in allv[v]] or allv.get(ver, [])
     data = upd.read_bytes()
     latest = {"phien_ban": ver, "ghi_chu": notes, "tep": f"phat_hanh/{upd.name}", "sha256": hashlib.sha256(data).hexdigest(),
               "kich_thuoc": len(data), "bo_cai": f"phat_hanh/{full.name}"}

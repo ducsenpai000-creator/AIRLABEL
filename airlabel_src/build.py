@@ -15,12 +15,12 @@ CDN = [
     "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",
     "https://cdn.jsdelivr.net/npm/d3-array@3.2.4/dist/d3-array.min.js",
     "https://cdn.jsdelivr.net/npm/d3-contour@4.0.2/dist/d3-contour.min.js",
-    "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.17.3/dist/ort.wasm.min.js",
+    "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.min.js",
 ]
 css = "\n".join([(VENDOR / "leaflet.css").read_text(encoding="utf-8"),
                  (VENDOR / "leaflet-geoman.css").read_text(encoding="utf-8"),
                  (SRC / "style.css").read_text(encoding="utf-8")])
-js = "\n".join((SRC / f).read_text(encoding="utf-8") for f in ["1_core.js", "2_geom.js", "3_export.js", "9_geo.js", "4_model.js", "8_guide.js", "10_app.js", "5_ui.js", "6_train.js", "7_browsertrain.js"])
+js = "\n".join((SRC / f).read_text(encoding="utf-8") for f in ["0_crs_vn.js", "1_core.js", "2_geom.js", "3_export.js", "9_geo.js", "4_model.js", "11_ai_sanbay.js", "8_guide.js", "10_app.js", "12_ten_nhan.js", "13_sam_local.js", "5_ui.js"])
 # CSS của Geoman có SVG chứa thẻ </style>: thoát để thẻ <style> của trang không bị đóng sớm (CSS hiểu "\/" là "/").
 css = css.replace("</style", "<\\/style")
 js = js.replace("</script", "<\\/script")
