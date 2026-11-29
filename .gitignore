@@ -1,16 +1,9 @@
-# Chỉ đưa lên những gì cần để dựng lại và phát hành AirLabel. Mọi thứ khác (dữ liệu, model, file thử) để lại trên máy.
+# Kho chỉ chứa những gì người dùng cần tải về dùng: bộ cài, gói cập nhật, model AI và hướng dẫn.
+# Mã nguồn và công cụ dựng bản nằm trên máy phát triển, không đưa lên kho.
 /*
 !/.gitignore
 !/README.md
-!/airlabel_src/
-!/app/
-!/vendor/
-!/mau/
-!/goi_ai/
 !/phat_hanh/
-!/*.py
-!/*.bat
-!/ban-gan-nhan.html
 
 # không bao giờ đưa lên
 _bi_mat/
