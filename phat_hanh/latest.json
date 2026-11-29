@@ -1,12 +1,11 @@
 {
- "phien_ban": "1.3.9",
+ "phien_ban": "1.3.10",
  "ghi_chu": [
-  "Tab Chốt ảnh: thêm ô tick Đã rà soát tất cả các lớp để đánh dấu nhanh.",
-  "Tab Xuất: bỏ ô Lô (app tự đặt B01, B01_v02… khi nhãn đổi); mã người gán mặc định là mã ảnh, vẫn có thể nhập một mã chung.",
-  "Xuất không còn nén zip hay lưu vào máy chủ: bấm Xuất để chọn thư mục bằng hộp thoại Windows, app ghi thẳng thư mục 1_NopBai vào đó. Nếu Windows không cho chọn Documents hay Desktop, hãy chọn hoặc tạo một thư mục con."
+  "Mở lại ảnh đã gán và đã xuất: bấm nút Thư mục rồi chọn thư mục 1_NopBai (hoặc thư mục một ảnh) đã xuất, app nạp lại ảnh cùng nhãn, trạng thái và lịch sử nộp. Ảnh nộp nhiều lô thì lấy lô mới nhất.",
+  "Ảnh đã có sẵn trong danh sách thì khi chọn lại sẽ được mở ra luôn, không nhập trùng."
  ],
- "tep": "phat_hanh/AirLabel_app_1.3.9.zip",
- "sha256": "9dc790ce51c917e411458152fb831c67883d173802a546cbc39fb243636145e5",
- "kich_thuoc": 9833462,
- "bo_cai": "phat_hanh/AirLabel_CaiDat_1.3.9.exe"
+ "tep": "phat_hanh/AirLabel_app_1.3.10.zip",
+ "sha256": "a0757333ba584e4802a8eae30b6548c4aa3dc191b90e697c1854817173c0c066",
+ "kich_thuoc": 9834133,
+ "bo_cai": "phat_hanh/AirLabel_CaiDat_1.3.10.exe"
 }
