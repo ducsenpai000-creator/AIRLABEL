@@ -1,10 +1,10 @@
 /* ============================== Thêm và mở ảnh ============================== */
-const IMG_RE = /\.(tiff?|png|jpe?g|webp)$/i;
+const IMG_RE = /\.tiff?$/i;                           // chỉ ảnh TIF (có tọa độ) theo Quy trình V2
 async function addFiles(fileList){
   const all = [...fileList];
-  for (const z of all.filter(f => /\.zip$/i.test(f.name))) await importBundle(z);
+  for (const z of all.filter(f => /\.zip$/i.test(f.name))) await importPackage(z);
   const files = all.filter(f => IMG_RE.test(f.name));
-  if (!files.length) { if (!all.some(f => /\.zip$/i.test(f.name))) toast('Không có file ảnh hợp lệ (TIF, PNG, JPG, WEBP, gói .zip).', 'warn'); return; }
+  if (!files.length) { if (!all.some(f => /\.zip$/i.test(f.name))) toast('Chỉ nhận ảnh TIF có tọa độ (.tif, .tiff) hoặc gói nộp V2 (.zip). PNG, JPG và các định dạng khác không dùng trong Quy trình V2.', 'warn', 8000); return; }
   let first = null, n = 0;
   for (let k = 0; k < files.length; k++) {
     const f = files[k];
@@ -27,51 +27,12 @@ async function addFiles(fileList){
   if (n) toast(`Đã thêm ${n} ảnh.`, 'ok');
   if (first && (!cur || n)) openImage(first);
 }
-/* Gói ảnh + nhãn (.zip có airlabel_bundle.json), ví dụ gói chuyển từ Bàn Gán Nhãn localhost
-   (BanGanNhan\chuyen_sang_airlabel.py). Lớp ghi bằng mã (code) và được khớp vào bộ lớp đang dùng. */
-async function importBundle(file){
+/* Nhập lại gói nộp V2 (.zip có <mã ảnh>/label/<mã ảnh>_label.shp), ví dụ gói trả về cần sửa (trạng thái Can_sua). */
+async function importPackage(file){
   if (!LIBS.zip) { toast('Thiếu thư viện JSZip, không mở được gói .zip.', 'bad'); return; }
-  let zip, meta;
-  try {
-    zip = await JSZip.loadAsync(file);
-    const mf = zip.file('airlabel_bundle.json') || zip.file(/(^|[\\/])airlabel_bundle\.json$/)[0] || null;
-    if (!mf) { await importV2Package(zip, file); return; }
-    meta = JSON.parse(await mf.async('string'));
-    if (meta.kind !== 'airlabel-bundle' || !Array.isArray(meta.images)) throw new Error('sai định dạng gói');
-  } catch (err) { toast(`Không đọc được gói ${file.name}: ${err.message || err}`, 'bad', 7000); return; }
-  const byCode = new Map(cfg.classes.map(c => [c.code, c.num]));
-  let n = 0, nf = 0, first = null;
-  const skipped = [], unknown = new Set();
-  for (let k = 0; k < meta.images.length; k++) {
-    const it = meta.images[k], id = safeId(it.id || it.file);
-    busy('Đang nhập gói ảnh', k / meta.images.length, id); await tick();
-    if (images.has(id)) { skipped.push(id); continue; }
-    const zf = zip.file(it.file);
-    if (!zf) { toast(`Gói thiếu file ảnh ${it.file}`, 'warn'); continue; }
-    try {
-      const name = it.file.split('/').pop();
-      const blob = new File([await zf.async('blob')], name, {type: /\.tiff?$/i.test(name) ? 'image/tiff' : ''});
-      const d = await decodeImage(blob, name);
-      const img = newImageRecord(id, name, d.kind);
-      Object.assign(img, {w: d.w, h: d.h, geo: d.geo, blob, size: blob.size});
-      img.feats = (it.feats || []).filter(f => f.geom && /Polygon$/.test(f.geom.type)).map((f, i) => {
-        let cls = f.code ? byCode.get(f.code) : 0, note = f.note || '';
-        if (cls == null) { unknown.add(f.code); cls = 0; note = `[lớp gốc: ${f.code}] ${note}`.trim(); }
-        return {fid: i + 1, cls, geom: f.geom, xacminh: f.xacminh || '', note, src: f.src || 'tay'};
-      });
-      img.nextFid = img.feats.length + 1;
-      img.history.push({t: nowISO(), su_kien: 'nhap_goi', nguon: meta.nguon || file.name, nhan: it.nguon_nhan || null});
-      images.set(id, img);
-      await IDB.put('blob', id, blob); await persistState(img);
-      first ||= id; n++; nf += img.feats.length;
-    } catch (err) { toast(`Không nhập được ${id}: ${err.message || err}`, 'bad', 7000); }
-  }
-  busy(null);
-  renderImages();
-  if (n) toast(`Đã nhập ${n} ảnh, ${nf} đối tượng từ ${file.name}.`, 'ok', 6000);
-  if (skipped.length) toast(`Bỏ qua ${skipped.length} ảnh đã có (${skipped.slice(0, 5).join(', ')}${skipped.length > 5 ? '…' : ''}). Muốn nhập lại thì xóa ảnh đó trước.`, 'warn', 9000);
-  if (unknown.size) toast(`Bộ lớp đang dùng không có ${[...unknown].join(', ')}: các vùng đó để “chưa gán lớp”.`, 'warn', 9000);
-  if (first && (!cur || n)) openImage(first);
+  let zip;
+  try { zip = await JSZip.loadAsync(file); } catch (err) { toast(`Không đọc được gói ${file.name}: ${err.message || err}`, 'bad', 7000); return; }
+  await importV2Package(zip, file);
 }
 /* Nhập gói V2 (xuất từ AirLabel, kể cả link cũ, hoặc gói nộp 1_NopBai/...): mỗi ảnh là thư mục <ID>/ có
    image/<ID>.tif, label/<ID>_label.shp (+.dbf), meta/<ID>.json, layers/SanBay.shp. Tọa độ bản đồ đổi về pixel
@@ -119,7 +80,7 @@ async function importV2Package(zip0, file){
   const F = {}; Object.values(zip0.files).forEach(f => { if (!f.dir) F[f.name.replace(/\\/g, '/')] = f; });
   const zip = {file: p => F[p] || null};
   const labels = Object.keys(F).filter(p => /(^|\/)([^/]+)\/label\/\2_label\.shp$/i.test(p));
-  if (!labels.length) { toast(`${file.name}: không phải gói AirLabel (thiếu airlabel_bundle.json) cũng không phải gói V2 (thiếu label/<ID>_label.shp).`, 'warn', 9000); return; }
+  if (!labels.length) { toast(`${file.name}: không phải gói nộp V2 (thiếu <mã ảnh>/label/<mã ảnh>_label.shp).`, 'warn', 9000); return; }
   let n = 0, nf = 0, first = null; const skipped = [], unknown = new Set();
   for (let k = 0; k < labels.length; k++) {
     const m = /(^|.*\/)([^/]+)\/label\/\2_label\.shp$/i.exec(labels[k]), base = m[1] + m[2] + '/', id = safeId(m[2]);
@@ -140,7 +101,7 @@ async function importV2Package(zip0, file){
       shp.forEach((rings, i) => {
         const a = rows[i] || {}, code = a.CLASS_NAME || '';
         if (!rings.length || /^VungNen$/i.test(code)) return;
-        let c = cfg.classes.find(x => x.code === code) || (code ? null : clsByNum(a.CLASS_NUM));
+        let c = cfg.classes.find(x => x.code === (code === 'VungChuaXacDinh' || code === 'Ignore' ? 'normal' : code)) || (code ? null : clsByNum(a.CLASS_NUM));   // VungChuaXacDinh, Ignore: tên cũ của normal
         let note = '';
         if (!c) { unknown.add(code || a.CLASS_NUM); note = `[lớp gốc: ${code || a.CLASS_NUM}]`; }
         ringsToPolys(rings.map(r => r.map(toPix))).forEach(p => feats.push({fid: feats.length + 1, cls: c ? c.num : 0, geom: {type: 'Polygon', coordinates: p},
@@ -161,6 +122,14 @@ async function importV2Package(zip0, file){
           if (Array.isArray(meta.lich_su)) img.history = meta.lich_su;
           if (meta.tao_luc) img.created = meta.tao_luc;
           if (meta.chot_luc) img.finalized = meta.chot_luc;
+          if (meta.ai_ve_san) img.prelabel = meta.ai_ve_san;
+        } catch {}
+      }
+      const preF = zip.file(`${base}meta/${m[2]}_prelabel.tif`);
+      if (preF && window.GeoTIFF) {                      // bản AI vẽ sẵn đi kèm gói: giữ lại để xuất lại vẫn có prelabel.tif
+        try {
+          const im = await (await GeoTIFF.fromArrayBuffer(await preF.async('arraybuffer'))).getImage(), r = await im.readRasters();
+          if (r[0].length === img.w * img.h) { img.prelabelMap = new Uint8Array(r[0]); await luuPrelabel(img); }
         } catch {}
       }
       img.history.push({t: nowISO(), su_kien: 'nhap_goi_v2', nguon: file.name});
@@ -206,7 +175,7 @@ async function deleteImages(ids){
   busy(null);
   if (!keep && !confirm(`Xóa ${ids.length} ảnh và nhãn của chúng? Số ảnh lớn nên không hoàn tác được.`)) return;
   ids.forEach(dropImageLocal);
-  await Promise.all(ids.map(id => Promise.all([IDB.del('blob', id), IDB.del('lab', id)])));
+  await Promise.all(ids.map(id => Promise.all([IDB.del('blob', id), IDB.del('lab', id), IDB.del('blob', preKey(id))])));
   lastTrash = keep ? {trash, order} : null;
   renderAll();
   const name = ids.length === 1 ? `ảnh ${ids[0]}` : `${ids.length} ảnh`;
@@ -235,7 +204,7 @@ async function openImage(id){
   if (cur && cur.id === id && overlay) return;
   if (cur) { snapshotCur(); await saveCurrent(); }
   stopEdit(); setTool('select'); selected.clear(); clearHistory();
-  group.clearLayers(); feats.clear();
+  group.clearLayers(); feats.clear(); mhFocus = null; capSig = '';
   if (overlay) { map.removeLayer(overlay); URL.revokeObjectURL(overlay._baseUrl || overlay._url); if (overlay._adjUrl) URL.revokeObjectURL(overlay._adjUrl); overlay = null; }
   cur = img;
   busy('Đang mở ảnh', 0.3, img.name);
@@ -282,12 +251,18 @@ async function restore(){
 }
 
 /* ============================== Hiển thị ============================== */
-const STATUS_NAME = {Dang_gan: 'Đang gán', Cho_KD1: 'Đã chốt · chờ KD1', Can_sua: 'Cần sửa'};
+const STATUS_NAME = {AI_gan: 'AI gán', Dang_gan: 'Đang gán', Cho_KD1: 'Đã chốt', Can_sua: 'Cần sửa'};
+/* Trạng thái để hiện: "AI gán" khi ảnh đang gán mà mọi vùng đều do AI vẽ sẵn và người chưa sửa gì (xem changed() trong 1_core.js). */
+function statusShown(img){
+  if (img.status !== 'Dang_gan' || img.nguoi_sua !== false) return img.status;
+  const list = img === cur ? [...feats.values()] : img.feats || [];
+  return list.length && list.every(r => r.src === 'ai') ? 'AI_gan' : 'Dang_gan';
+}
 function renderHeader(){
   $('#curName').textContent = cur ? cur.id : 'Chưa mở ảnh';
   const st = $('#curStatus');
   st.hidden = !cur;
-  if (cur) { st.textContent = STATUS_NAME[cur.status] || cur.status; st.className = 'chip ' + (cur.status === 'Cho_KD1' ? 'acc' : ''); }
+  if (cur) { const s = statusShown(cur); st.textContent = STATUS_NAME[s] || s; st.className = 'chip ' + (s === 'Cho_KD1' ? 'acc' : s === 'AI_gan' ? 'ai' : ''); }
   $('#emptyMap').hidden = !!cur;
   $('#presetName').textContent = PRESETS[cfg.preset]?.name || 'Tự tạo';
 }
@@ -297,7 +272,7 @@ function renderImages(){
     const n = (img === cur ? [...feats.values()] : img.feats || []).filter(r => r.cls !== ZONE_CLS).length;
     const on = imgSel.has(img.id);
     return `<li data-id="${esc(img.id)}" class="${img === cur ? 'cur' : ''}${on ? ' sel' : ''}"><input type="checkbox" class="pick" data-pick="${esc(img.id)}" ${on ? 'checked' : ''} title="Chọn để xóa nhiều ảnh (Ctrl/Shift + bấm cũng chọn được)" aria-label="Chọn ảnh ${esc(img.id)}"><span class="nm" title="${esc(img.name)}">${esc(img.id)}</span>
-      <span class="st ${esc(img.status)}">${esc(STATUS_NAME[img.status] || img.status)}</span>
+      ${(s => `<span class="st ${esc(s)}"${s === 'AI_gan' ? ' title="Chỉ có vùng AI vẽ sẵn, người chưa sửa. Rà và sửa rồi chốt."' : ''}>${esc(STATUS_NAME[s] || s)}</span>`)(statusShown(img))}
       <button class="del" type="button" data-del="${esc(img.id)}" title="${on && imgSel.size > 1 ? `Xóa ${imgSel.size} ảnh đã chọn` : 'Xóa ảnh này'} (hoàn tác được)" aria-label="Xóa ảnh ${esc(img.id)}">✕</button>
       <span class="sub">${img.w}×${img.h}${(t => t ? ` · ${mPxVN(t.mx)} m/px` : '')(img.geo && geoThongSo(img.geo, img.w, img.h))} · ${n} đối tượng${img.geo?.epsg ? ' · ' + (laMaEpsg(img.geo.epsg) ? 'EPSG:' + img.geo.epsg : 'hệ tự định nghĩa') : ''}</span></li>`;
   }).join('');
@@ -316,22 +291,26 @@ function classCounts(){
 }
 function renderClasses(){
   const q = ($('#clsFilter').value || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-  const counts = classCounts(), groups = {};
-  cfg.classes.forEach(c => { (groups[c.group] ||= []).push(c); });
+  const counts = classCounts(), groups = {}, theoTang = (prefs.clsGroup || 'tang') === 'tang';
+  const cs = theoTang ? [...cfg.classes].sort((a, b) => a.tier - b.tier || (a.ord ?? 1000 - a.num) - (b.ord ?? 1000 - b.num)) : cfg.classes;
+  cs.forEach(c => { (groups[theoTang ? 't' + c.tier : c.group] ||= []).push(c); });
+  if ($('#clsGroupBy')) $('#clsGroupBy').value = theoTang ? 'tang' : 'nhom';
   const rev = cur ? new Set(cur.reviewed) : new Set();
   let done = 0;
   cfg.classes.forEach(c => { if (counts.get(c.num) || rev.has(c.num)) done++; });
   $('#clsCard').innerHTML = classCardHTML(clsByNum(activeCls));
   $('#revCount').textContent = `${done}/${cfg.classes.length}`;
   $('#revMeter').style.width = (cfg.classes.length ? done / cfg.classes.length * 100 : 0) + '%';
-  const GN = {A: 'Nhóm A · phổ biến', B: 'Nhóm B · có thể xuất hiện', C: 'Nhóm C · đặc thù'};
+  const GN = {A: 'Nhóm A · phổ biến', B: 'Nhóm B · có thể xuất hiện', C: 'Nhóm C · đặc thù',
+    t1: `Tầng 1 · ${TIER_NAME[1]} · vẽ ${TIER_ORD[1]} (dưới cùng)`, t2: `Tầng 2 · ${TIER_NAME[2]} · vẽ ${TIER_ORD[2]}`, t3: `Tầng 3 · ${TIER_NAME[3]} · vẽ ${TIER_ORD[3]}`,
+    t4: `Tầng 4 · ${TIER_NAME[4]} · vẽ ${TIER_ORD[4]} (trên cùng)`, t9: 'Lớp đặc biệt · luôn nằm trên cùng khi tạo mask'};
   $('#clsList').innerHTML = Object.entries(groups).map(([g, list]) => {
     const rows = list.filter(c => !q || (c.name + ' ' + c.code).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(q)).map(c => {
       const n = counts.get(c.num) || 0, idx = cfg.classes.indexOf(c);
       return `<div class="cls ${c.num === activeCls ? 'act' : ''}" data-cls="${c.num}" title="${esc(c.code)} · ${c.geom === 'bbox' ? 'khung xoay' : 'polygon'} · bằng chứng: ${EV_NAME[c.ev]}">
         <span class="n">${idx < 10 ? `<span class="kb">${(idx + 1) % 10}</span> ` : ''}${c.num}</span><label class="swatch ${stdColor(c) && stdColor(c) !== c.color.toLowerCase() ? 'khac' : ''}" style="--c:${c.color}" title="Bấm để đổi màu${stdColor(c) && stdColor(c) !== c.color.toLowerCase() ? ` (khác màu chuẩn ${stdColor(c)})` : ''}"><input type="color" value="${c.color}" data-color="${c.num}" aria-label="Màu lớp ${esc(c.name)}"></label>
         <span class="nm">${esc(c.name)} ${c.geom === 'bbox' ? '<span class="tag box">bbox</span>' : ''} ${c.ev === 'bat_buoc' ? '<span class="tag ev">XM</span>' : ''}</span>
-        <span class="cnt">${n || ''}</span>
+        <span class="ord" title="Thứ tự vẽ (draw_order): số lớn hơn đè lên số nhỏ cùng tầng">${c.ord != null && theoTang ? c.ord : ''}</span><span class="cnt">${n || ''}</span>
         <button class="eye" type="button" data-editcls="${c.num}" title="Sửa hoặc xóa lớp" aria-label="Sửa lớp ${esc(c.name)}">✎</button>
         <button class="eye" type="button" data-eye="${c.num}" aria-pressed="${!hiddenCls.has(c.num)}" title="Ẩn/hiện lớp" aria-label="Ẩn hoặc hiện ${esc(c.name)}">◉</button>
         <input type="checkbox" data-rev="${c.num}" ${n || rev.has(c.num) ? 'checked' : ''} ${n ? 'disabled' : ''} ${cur ? '' : 'disabled'} title="Đã rà lớp này" aria-label="Đã rà ${esc(c.name)}"></div>`;
@@ -360,7 +339,7 @@ function thongSoAnhHTML(img){
         <dt>Phạm vi</dt><dd>${doDaiVN(t.rongM)} × ${doDaiVN(t.caoM)}</dd>
         <dt>Góc trên trái</dt><dd class="mono">${t.geog ? `${goc[0]}${dv} · ${goc[1]}${dv}` : `X ${goc[0]} · Y ${goc[1]}`}</dd>
         ${t.xoay ? `<dt>Xoay</dt><dd>${soVN(t.xoay, 1)}°</dd>` : ''}
-        ${t.ll ? `<dt>Tâm ảnh</dt><dd class="mono">${soVN(Math.abs(t.ll[1]), 5)}° ${t.ll[1] >= 0 ? 'B' : 'N'}, ${soVN(Math.abs(t.ll[0]), 5)}° ${t.ll[0] >= 0 ? 'Đ' : 'T'}</dd>` : ''}`;
+        ${t.ll ? `<dt>Tâm ảnh</dt><dd class="mono">${soVN(Math.abs(t.ll[1]), 5)}° ${t.ll[1] >= 0 ? 'B' : 'N'}, ${soVN(Math.abs(t.ll[0]), 5)}° ${t.ll[0] >= 0 ? 'Đ' : 'T'}${coordGia(img) ? ' <span class="chip warn">giả</span>' : ''}</dd>` : ''}`;
 }
 function renderObj(){
   const el = $('#pObj');
@@ -380,7 +359,7 @@ function renderObj(){
         <dt>Chưa gán lớp</dt><dd>${counts.get(0) || 0}</dd>
         <dt>Phút gán</dt><dd>${nf1.format(cur.minutes)}</dd></dl>
       <div class="row"><button class="btn" type="button" id="btnGeoref" title="Ghim ảnh lên bản đồ nền bằng các điểm khống chế để có tọa độ thật">Định vị ảnh trên bản đồ nền…</button></div>
-      <p class="hint">Bấm một vùng để chọn và sửa; Shift + bấm để chọn nhiều rồi gộp (J).</p></div>`;
+      <p class="hint">Bấm một vùng để chọn và sửa. Vùng cùng lớp chạm hoặc đè lên nó hiện nút <b>Gộp</b> ngay chỗ nối; hoặc Shift + bấm để chọn nhiều rồi gộp (J).</p></div>`;
     return;
   }
   if (ids.length > 1) {
@@ -394,8 +373,9 @@ function renderObj(){
   const holes = polys.reduce((a, p) => a + p.length - 1, 0), parts = polys.length;
   if (r.cls === ZONE_CLS) {
     el.innerHTML = `<div class="sec"><h3>Ranh giới sân bay #${r.fid}</h3><dl class="kv"><dt>Diện tích</dt><dd>${nf0.format(area)} px²</dd><dt>Số nút</dt><dd>${nodeCount(r)}</dd></dl>
+      ${toaDoNhanHTML(r)}
       <p class="hint">Dùng để tính cột ZONE và mask vùng (1 trong, 2 ngoài sân bay).</p>
-      <div class="row"><button class="btn" type="button" data-do="zoom">Phóng tới</button><button class="btn danger" type="button" data-do="del">Xóa</button></div></div>`;
+      <div class="row"><button class="btn" type="button" data-do="zoom">Phóng tới</button><button class="btn pri" type="button" data-do="khoazone">Khóa ranh giới</button><button class="btn danger" type="button" data-do="del">Xóa</button></div></div>`;
     return;
   }
   const c = clsByNum(r.cls), ratio = c?.geom === 'bbox' ? bboxRatio(s.geom) : null;
@@ -411,6 +391,7 @@ function renderObj(){
       <dt>Số nút</dt><dd>${nodeCount(r)}${holes ? ` · ${holes} lỗ` : ''}${parts > 1 ? ` · ${parts} phần rời` : ''}</dd>
       ${ratio != null ? `<dt>Tỷ lệ khung</dt><dd>${nf1.format(ratio * 100)}% ${ratio < 0.85 ? '<span class="req">&lt; 85%</span>' : '✓'}</dd>` : ''}
       ${cfg.zone ? `<dt>ZONE</dt><dd>${z || '—'}</dd>` : ''}</dl>
+    ${toaDoNhanHTML(r)}
     <div class="row"><button class="btn" type="button" data-do="zoom">Phóng tới</button><button class="btn" type="button" data-do="nodes">${prefs.nodes ? 'Ẩn nút' : 'Hiện nút'} <kbd>E</kbd></button><button class="btn danger" type="button" data-do="del">Xóa <kbd>Del</kbd></button></div>
     <div class="row"><button class="btn" type="button" data-do="hole">Khoét lỗ <kbd>K</kbd></button>${holes ? `<button class="btn" type="button" data-do="fill">Lấp ${holes} lỗ <kbd>H</kbd></button>` : ''}${parts > 1 ? `<button class="btn pri" type="button" data-do="split">Tách ${parts} phần <kbd>T</kbd></button>` : ''}
       ${c?.geom === 'bbox' ? '<button class="btn" type="button" data-do="rbox">Ép khung xoay</button>' : ''}</div></div>`;
@@ -423,6 +404,7 @@ function renderMode(){
   $('#modeText').innerHTML = esc(t) + (cur && ['poly', 'rect', 'rbox', 'sam'].includes(tool) && c ? ` · lớp <b>${esc(c.name)}</b>` : '');
   $$('#tools [data-tool]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tool === tool)));
   $('#tools [data-act="nodes"]').setAttribute('aria-pressed', String(!!prefs.nodes));
+  const zl = $('#tools [data-act="zonelock"]'); if (zl) { zl.hidden = !cfg.zone; zl.setAttribute('aria-pressed', String(zoneKhoa())); }
 }
 function renderQCBadge(){
   const b = $('#qcBadge'), q = cur?.qc;
@@ -437,7 +419,7 @@ function renderQC(){
   const kv = $('#qcKv');
   if (!cur) { kv.innerHTML = '<dt>Ảnh</dt><dd>chưa mở</dd>'; $('#qcList').innerHTML = ''; return; }
   const q = cur.qc;
-  kv.innerHTML = `<dt>Trạng thái</dt><dd>${esc(STATUS_NAME[cur.status] || cur.status)}</dd><dt>Kiểm lần cuối</dt><dd>${q ? new Date(q.at).toLocaleTimeString('vi-VN') + (q.cu ? ' (đã sửa sau đó)' : '') : 'chưa kiểm'}</dd>
+  kv.innerHTML = `<dt>Trạng thái</dt><dd>${esc(STATUS_NAME[statusShown(cur)] || cur.status)}</dd><dt>Kiểm lần cuối</dt><dd>${q ? new Date(q.at).toLocaleTimeString('vi-VN') + (q.cu ? ' (đã sửa sau đó)' : '') : 'chưa kiểm'}</dd>
     ${q ? `<dt>Kết quả</dt><dd>${q.errors.length} lỗi · ${q.warnings.length} cảnh báo</dd>` : ''}`;
   $('#btnFinal').disabled = cur.status === 'Cho_KD1';
   $('#btnFinal').textContent = cur.status === 'Cho_KD1' ? 'Đã chốt' : 'Chốt ảnh';
@@ -446,7 +428,132 @@ function renderQC(){
     || '<li class="hint">Không có lỗi hay cảnh báo nào.</li>' : '';
   renderQCBadge();
 }
+/* ===== Tab Model: thông tin ảnh (vị trí trên bản đồ thế giới) =====
+   Bản đồ thế giới cố định 4 ô mức 1 (không phụ thuộc ảnh nên không lộ vị trí ảnh ra máy chủ bản đồ); chấm ghim đặt bằng tọa độ tâm ảnh. */
+/* ===== Tra cứu vị trí ngoại tuyến: quốc gia (đa giác Natural Earth 1:50m) và sân bay (OurAirports) gần tâm ảnh =====
+   Dữ liệu nằm trong app (vendor/dia_ly), nạp một lần khi cần; tâm ảnh không bao giờ rời khỏi máy. */
+let diaLy = null, diaLyP = null;
+function napDiaLy(){
+  if (!diaLyP) diaLyP = Promise.all(['san_bay', 'quoc_gia'].map(n => fetch(`/vendor/dia_ly/${n}.json`).then(r => r.ok ? r.json() : null)))
+    .then(([a, q]) => { diaLy = a && q ? {ap: a.ds, qg: q.ds, ten: q.ten_qg} : false; renderModelInfo(); }).catch(() => { diaLy = false; });
+  return diaLyP;
+}
+const kmGiua = (la1, lo1, la2, lo2) => { const r = Math.PI / 180, a = Math.sin((la2 - la1) * r / 2) ** 2 + Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin((lo2 - lo1) * r / 2) ** 2; return 12742 * Math.asin(Math.min(1, Math.sqrt(a))); };
+function trongVong(x, y, r){ let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+function quocGiaTai(lon, lat){
+  for (const q of diaLy.qg) for (const p of q.p) if (trongVong(lon, lat, p[0]) && !p.slice(1).some(h => trongVong(lon, lat, h))) return q;
+  return null;
+}
+/* Tọa độ giả theo quy ước của nhóm: UTM 48N, ảnh đúng 1000 m × 1000 m (xem Quy trình V2). Không cho biết vị trí thật của ảnh. */
+function coordGia(img){
+  const t = img?.geo && geoThongSo(img.geo, img.w, img.h);
+  return !!t && +t.epsg === 32648 && Math.abs(t.rongM - 1000) < 1 && Math.abs(t.caoM - 1000) < 1;
+}
+const boDau = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+/* Tìm sân bay theo tên, mã ICAO/IATA hoặc thành phố; xếp mã khớp đúng trước, rồi tên bắt đầu bằng từ khóa, rồi tên có chứa */
+function timSanBay(q){
+  q = boDau(q).trim(); if (q.length < 2 || !diaLy) return [];
+  if (!diaLy.tim) diaLy.tim = diaLy.ap.map(a => [boDau(a[2]), boDau(a[3]), boDau(a[7]), boDau(a[5])]);
+  const kq = [];
+  diaLy.ap.forEach((a, i) => {
+    const [ten, ma, iata, tp] = diaLy.tim[i];
+    const d = ma === q || iata === q ? 0 : ten.startsWith(q) ? 1 : ten.includes(' ' + q) ? 2 : ten.includes(q) ? 3 : tp.startsWith(q) ? 4 : 99;
+    if (d < 99) kq.push([d * 10 - a[6], a]);
+  });
+  return kq.sort((x, y) => x[0] - y[0]).slice(0, 8).map(x => x[1]);
+}
+/* Vị trí do người gán chọn: {qg, sb, cap} */
+function diaLyViTri(vt){
+  const q = quocGiaTai(vt.lon, vt.lat) || diaLy.qg.find(x => x.iso === vt.qg) || null;
+  const qg = q ? `${esc(q.vi)} (${esc(q.iso)})` : esc(vt.qg || '');
+  const sb = `<b>${esc(vt.ten)}${vt.ma ? ` (${esc(vt.ma)})` : ''}</b>${vt.tp || vt.vung ? `<br>${esc([vt.tp, vt.vung].filter(Boolean).join(', '))}` : ''}<br><span class="muted">do bạn chọn</span>`;
+  return {qg, sb, cap: `${vt.ten} · ${q ? q.vi : vt.qg || ''}`};
+}
+/* {qg: tên quốc gia, sb: HTML sân bay, cap: dòng ngắn ghi trên bản đồ}; null khi chưa có dữ liệu */
+function diaLyDong(ll, t){
+  if (diaLy === null) { napDiaLy(); return {qg: 'đang tra cứu…'}; }
+  if (!diaLy) return null;
+  const [lon, lat] = ll, rKm = t ? Math.hypot(t.rongM, t.caoM) / 2000 : 0;
+  const gan = diaLy.ap.map(a => [kmGiua(lat, lon, a[0], a[1]), a]).filter(x => x[0] <= 150).sort((p, q) => p[0] - q[0]);
+  const trong = gan.filter(x => x[0] <= rKm + 2);                                   // sân bay nằm trong hoặc sát khung ảnh
+  const chinh = (trong.length ? trong : gan.slice(0, 1))[0];
+  let q = quocGiaTai(lon, lat); const isoQ = q?.iso || chinh?.[1][4];
+  if (!q && isoQ) q = diaLy.qg.find(x => x.iso === isoQ) || null;                  // tâm ảnh ngoài biển/sát bờ: lấy theo sân bay gần nhất
+  const qg = q ? `${esc(q.vi)} (${esc(q.iso)})` : isoQ ? esc(diaLy.ten[isoQ] || isoQ) : 'ngoài lãnh thổ các nước (biển)';
+  const ten = a => `${esc(a[2])}${a[3] ? ` (${esc(a[3])})` : ''}`;
+  let sb;
+  if (chinh && chinh[0] <= rKm + 2) {
+    sb = `<b>${ten(chinh[1])}</b>${chinh[1][5] ? `<br>${esc(chinh[1][5])}` : ''}<br><span class="muted">${chinh[0] <= rKm ? 'trong khung ảnh' : 'sát khung ảnh'} · cách tâm ${nf1.format(chinh[0])} km</span>`;
+    const khac = trong.slice(1, 3); if (khac.length) sb += `<br><span class="muted">cũng gần: ${khac.map(x => `${ten(x[1])} ${nf1.format(x[0])} km`).join('; ')}</span>`;
+  } else if (chinh) sb = `<span class="muted">không có sân bay trong khung ảnh; gần nhất: ${ten(chinh[1])}, cách ${nf1.format(chinh[0])} km</span>`;
+  else sb = '<span class="muted">không có sân bay nào trong 150 km</span>';
+  const cap = chinh && chinh[0] <= rKm + 2 ? `${chinh[1][2]} · ${q ? q.vi : isoQ || ''}` : (q ? q.vi : '');
+  return {qg, sb, cap};
+}
+/* Ô chọn sân bay thật: chỉ hiện khi ảnh có tọa độ giả hoặc đã có vị trí do người gán chọn; nằm ngoài #imgInfo để không bị vẽ lại khi đang gõ */
+function vtBox(gia, vt){
+  const b = $('#vtBox'); if (!b) return;
+  b.hidden = !(cur && (gia || vt));
+  $('#vtXoa').hidden = !vt;
+  $('#vtTim').placeholder = vt ? 'Đổi sân bay: nhập tên hoặc mã…' : 'Nhập tên hoặc mã sân bay, ví dụ Lebanon, KLEB';
+  if (!cur || b.hidden) { $('#vtKq').innerHTML = ''; $('#vtTim').value = ''; }
+}
+function vtGoiY(){
+  const q = $('#vtTim').value, ul = $('#vtKq');
+  if (diaLy === null) napDiaLy();
+  const ds = timSanBay(q);
+  ul.innerHTML = ds.length ? ds.map((a, i) => `<li data-i="${i}" tabindex="0"><b>${esc(a[2])}</b>${a[3] ? ` <span class="mono">${esc(a[3])}</span>` : ''}<br><span class="muted">${esc([a[5], a[8], a[4]].filter(Boolean).join(', '))}</span></li>`).join('')
+    : (q.trim().length >= 2 ? '<li class="vt-khong">Không thấy sân bay nào khớp</li>' : '');
+  ul._ds = ds;
+}
+function vtChon(i){
+  const a = $('#vtKq')._ds?.[i]; if (!a || !cur) return;
+  cur.viTri = {lat: a[0], lon: a[1], ten: a[2], ma: a[3], qg: a[4], tp: a[5], vung: a[8], nguon: 'nhap_tay'};
+  persistState(cur); $('#vtTim').value = ''; $('#vtKq').innerHTML = ''; renderModelInfo();
+  toast(`Đã ghi vị trí ảnh ${cur.id}: ${a[2]}.`, 'ok');
+}
+$('#vtTim')?.addEventListener('input', vtGoiY);
+$('#vtKq')?.addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li) vtChon(+li.dataset.i); });
+$('#vtKq')?.addEventListener('keydown', e => { if (e.key === 'Enter') { const li = e.target.closest('li[data-i]'); if (li) vtChon(+li.dataset.i); } });
+$('#vtXoa')?.addEventListener('click', () => { if (cur) { cur.viTri = null; persistState(cur); renderModelInfo(); } });
+function renderModelInfo(){
+  const el = $('#imgInfo'); if (!el) return;
+  if (!cur) { el.innerHTML = '<p class="hint">Mở một ảnh để xem thông tin.</p>'; return; }
+  const t = cur.geo && geoThongSo(cur.geo, cur.w, cur.h), gia = coordGia(cur), vt = cur.viTri || null;
+  let ll = t && t.ll;
+  if (gia) ll = null;                                                       // tọa độ giả: không dùng làm vị trí
+  if (vt) ll = [vt.lon, vt.lat];
+  vtBox(gia, vt);
+  const bm = BASEMAPS[prefs.basemap && BASEMAPS[prefs.basemap]?.url ? prefs.basemap : 'esri'];
+  let ban = '';
+  if (ll && isFinite(ll[0]) && isFinite(ll[1])) {
+    const lon = ll[0], lat = Math.max(-85, Math.min(85, ll[1])), x = (lon + 180) / 360;
+    const y = 0.5 - Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) / (2 * Math.PI);
+    const off = Math.max(0, Math.min(0.38, y - 0.31));                     // cắt dải giữa của bản đồ vuông, dịch sao cho ghim luôn nằm trong
+    const tiles = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([tx, ty]) => bm?.url ? `<img alt="" src="${esc(bm.url.replace('{z}', 1).replace('{x}', tx).replace('{y}', ty))}" onerror="this.style.visibility='hidden'">` : '<i></i>').join('');
+    ban = `<div class="wm" role="img" aria-label="Vị trí ảnh trên bản đồ thế giới"><div class="wm-in" style="transform:translateY(-${(off * 100).toFixed(2)}%)">${tiles}
+      <span class="wm-pin" style="left:${(x * 100).toFixed(2)}%;top:${(y * 100).toFixed(2)}%"></span></div></div>`;
+  }
+  const dl = !ll ? null : vt ? (diaLy ? diaLyViTri(vt) : diaLy === null ? (napDiaLy(), {qg: 'đang tra cứu…'}) : {qg: '', sb: `<b>${esc(vt.ten)}</b>`}) : diaLyDong(ll, t);
+  if (dl?.cap) ban = ban.replace('</div></div>', `</div><span class="wm-cap">${esc(dl.cap)}</span></div>`);
+  const fmt = (v, p, n) => `${soVN(Math.abs(v), 4)}° ${v >= 0 ? p : n}`;
+  const utm = ll ? utmFor(ll[0], ll[1]) : null;
+  const dong = [
+    ['Mã ảnh', `<span class="mono">${esc(cur.id)}</span>`],
+    ll ? ['Vị trí', `<span class="mono">${fmt(ll[1], 'B', 'N')}, ${fmt(ll[0], 'Đ', 'T')}</span>`] : gia ? ['Vị trí', '<span class="chip warn">Tọa độ trong file là tọa độ giả (UTM 48N, 1000 m) theo quy ước nhóm, không cho biết vị trí thật. Chọn sân bay ở ô bên dưới.</span>'] : null,
+    dl?.qg ? ['Quốc gia', dl.qg] : null,
+    dl?.sb ? ['Sân bay', dl.sb] : null,
+    utm && !gia ? ['Múi UTM', `${utm % 100}${utm < 32700 ? 'N' : 'S'} (EPSG:${utm})`] : null,
+    t ? ['Hệ tọa độ', (t.epsg ? `EPSG:${t.epsg}` : 'không rõ') + (gia ? ' (giả)' : '')] : ['Tọa độ', 'ảnh chưa có tọa độ'],
+    ['Kích thước', `${cur.w} × ${cur.h} px`],
+    t ? ['Độ phân giải', `${mPxVN(t.mx)} m/px`] : null,
+    t ? ['Phạm vi', `${doDaiVN(t.rongM)} × ${doDaiVN(t.caoM)}`] : null,
+    cur.prelabel ? ['AI vẽ sẵn', esc(cur.prelabel.model || '')] : null,
+  ].filter(Boolean);
+  el.innerHTML = ban + `<dl class="kv">${dong.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
+}
 function renderModel(){
+  renderModelInfo();
   $('#ptSec').hidden = IN_APP; $('#aiSec').hidden = IN_APP;   // app desktop: SAM/YOLO/gói AI cần máy chủ GPU riêng, AI có sẵn thay thế
   $('#onnxBox').hidden = !onnx.session;
   if (onnx.session) {
@@ -477,7 +584,7 @@ function renderModel(){
 function renderSettings(){
   $('#presetSel').value = cfg.preset;
   $('#optZone').checked = !!cfg.zone;
-  $('#optCoord').value = prefs.coord; $('#optNodes').checked = !!prefs.nodes; $('#optSnap').value = String(prefs.snap);
+  $('#optNodes').checked = !!prefs.nodes; $('#optSnap').value = String(prefs.snap);
   $('#optFill').value = prefs.fill; $('#optFillVal').textContent = Math.round(prefs.fill * 100) + '%';
   $('#optTheme').value = prefs.theme; $('#optAnim').checked = !!prefs.anim;
   $('#clsTbl').innerHTML = cfg.classes.map(c => `<tr><td><i class="dot" style="--c:${c.color}"></i></td><td class="mono">${c.num}</td><td>${esc(c.code)}</td>
@@ -557,6 +664,7 @@ $('#formCls').addEventListener('submit', e => {
   const c = {num, code, name, group: old?.group || 'B', geom: $('#cGeom').value, ev: $('#cEv').value, tier: old?.tier === 9 ? 9 : +$('#cTier').value,
     color: $('#cColor').value, air: $('#cAir').checked, min: +$('#cMin').value || 0};
   if (old) {
+    if (old.tier !== c.tier) delete old.ord;                       // đổi tầng: thứ tự vẽ chuẩn không còn đúng
     Object.assign(old, c);
     if (old.num !== editingCls) feats.forEach(r => { if (r.cls === editingCls) r.cls = old.num; });
   } else cfg.classes.push(c);
@@ -650,6 +758,7 @@ $('#tools').addEventListener('click', e => {
   if (b.dataset.act === 'redo') redo();
   if (b.dataset.act === 'fit') fitImage();
   if (b.dataset.act === 'nodes') toggleNodes();
+  if (b.dataset.act === 'zonelock') doiKhoaZone();
 });
 function toggleNodes(){
   prefs.nodes = !prefs.nodes; savePrefs();
@@ -674,6 +783,8 @@ $('#pObj').addEventListener('click', e => {
   if (d === 'hole') setTool('hole');
   if (d === 'rbox') toRotatedBox();
   if (d === 'nodes') toggleNodes();
+  if (d === 'khoazone') { datKhoaZone(true); return; }
+  if (d === 'copyll') { saoChepToaDo(); return; }
   if (d === 'zoom') { const b = L.latLngBounds([]); selected.forEach(id => b.extend(feats.get(id).layer.getBounds())); if (b.isValid()) map.fitBounds(b, {padding: [60, 60], maxZoom: 3}); }
 });
 $('#pObj').addEventListener('change', e => {
@@ -687,6 +798,7 @@ $('#pObj').addEventListener('input', e => {
   if (e.target.id === 'objNote') { r.note = e.target.value; changed(); }
 });
 $('#clsFilter').addEventListener('input', renderClasses);
+$('#clsGroupBy')?.addEventListener('change', e => { prefs.clsGroup = e.target.value; savePrefs(); renderClasses(); });
 $('#clsList').addEventListener('click', e => {
   const eye = e.target.closest('[data-eye]');
   if (eye) {
@@ -743,7 +855,6 @@ $('#aicsModel').addEventListener('change', e => { prefs.aicsModel = e.target.val
 $('#aicsAoi').addEventListener('change', e => { prefs.aicsAoi = e.target.value; savePrefs(); renderAics(); });
 $('#aicsLop').addEventListener('change', e => { if (!e.isTrusted) return; const v = $$('#aicsLop input[data-code]').filter(i => i.checked).map(i => i.dataset.code); if (v.length) { prefs.aicsLop = v; savePrefs(); } });
 $('#btnExport').addEventListener('click', doExport);
-['fmtV2', 'fmtSubmit', 'fmtCoco', 'fmtYolo'].forEach(k => { $('#' + k).checked = !!prefs[k]; $('#' + k).addEventListener('change', e => { prefs[k] = e.target.checked; savePrefs(); }); });
 $('#outScope').value = prefs.scope; $('#outScope').addEventListener('change', e => { prefs.scope = e.target.value; savePrefs(); });
 $('#outNV').value = prefs.nv; $('#outNV').addEventListener('input', e => { prefs.nv = e.target.value.trim(); savePrefs(); });
 $('#outLo').value = prefs.lo; $('#outLo').addEventListener('input', e => { prefs.lo = e.target.value.trim(); savePrefs(); });
@@ -759,13 +870,11 @@ $('#cDelete').addEventListener('click', () => {
   deleteClass(num);
   if (cfg.classes.length < before) $('#dlgCls').close();         // lớp đang có vùng: lần đầu chỉ cảnh báo, bấm lần nữa mới xóa
 });
-$('#btnClsCsv').addEventListener('click', async () => { try { await offerFile('classes.csv', new Blob([classesCsv()], {type: 'text/csv'})); } catch (err) { toast('Không lưu được: ' + err.message, 'bad'); } });
 $('#clsTbl').addEventListener('click', e => {
   const ed = e.target.closest('[data-edit]'), dl = e.target.closest('[data-delcls]');
   if (ed) openClsDialog(+ed.dataset.edit);
   if (dl) deleteClass(+dl.dataset.delcls);
 });
-$('#optCoord').addEventListener('change', e => { prefs.coord = e.target.value; savePrefs(); });
 /* Cài đặt lưu */
 const SAVE_PRESETS = [10, 30, 60, 120, 300, 600];
 function renderSaveOpts(){
@@ -840,7 +949,7 @@ document.addEventListener('keydown', e => {
   if (/^[0-9]$/.test(k)) { const c = cfg.classes[(+k + 9) % 10]; if (c) assignClass(c.num); return; }
   const act = {v: () => setTool('select'), d: () => setTool('poly'), r: () => setTool('rect'), b: () => setTool('rbox'), s: () => setTool('sanbay'),
     i: () => setLayer('lyImg', !prefs.lyImg), l: () => setLayer('lyLab', !prefs.lyLab), m: () => setLayer('lyMask', !prefs.lyMask),
-    k: () => setTool('hole'), n: () => toggleNames(), a: () => setTool('sam'), e: toggleNodes, j: mergeSelected, t: splitSelected, h: fillHoles, f: fitImage,
+    k: () => setTool('hole'), n: () => toggleNames(), a: () => setTool('sam'), e: toggleNodes, z: doiKhoaZone, j: mergeSelected, t: splitSelected, h: fillHoles, f: fitImage,
     delete: deleteSelected, backspace: () => tool === 'select' && deleteSelected(), '[': () => stepImage(-1), ']': () => stepImage(1), '?': () => $('#dlgHelp').showModal()}[k];
   if (act) { e.preventDefault(); act(); }
 });
@@ -860,7 +969,7 @@ function setClsVisible(n, show){
     if (!show) { if (editingId === r.fid) stopEdit(); group.removeLayer(r.layer); selected.delete(r.fid); }
     else group.addLayer(r.layer);
   });
-  scheduleMask(); renderLayers();
+  scheduleMask(); renderLayers(); scheduleMergeHints();
 }
 function dropLayer(l){ if (l) { map.removeLayer(l); URL.revokeObjectURL(l._url); } return null; }
 function clearMasks(){ clearTimeout(maskTimer); maskLayer = dropLayer(maskLayer); zoneMaskLayer = dropLayer(zoneMaskLayer); dropVec(); }
@@ -952,7 +1061,7 @@ function setLayer(key, on){
     else { stopEdit(); select([]); map.removeLayer(group); }
   }
   if (key === 'lyZone') setClsVisible(ZONE_CLS, on);
-  scheduleNames();
+  scheduleNames(); scheduleMergeHints();
   if (key === 'lyMask' || key === 'lyZoneMask' || key === 'lyMaskNen') {
     if (key === 'lyMask' && !on) maskLayer = dropLayer(maskLayer);
     if (key === 'lyZoneMask' && !on) zoneMaskLayer = dropLayer(zoneMaskLayer);
@@ -966,6 +1075,7 @@ function renderLayers(){
   $('#lyMask').checked = !!prefs.lyMask; $('#lyMaskNen').checked = !!prefs.lyMaskNen; $('#lyZoneMask').checked = !!prefs.lyZoneMask;
   $('#lyImgOp').value = prefs.lyImgOp; $('#lyMaskOp').value = prefs.lyMaskOp;
   $('#lyZoneRow').hidden = !cfg.zone; $('#lyZoneMaskRow').hidden = !cfg.zone;
+  const lk = $('#lyZoneLock'); if (lk) { lk.hidden = !cfg.zone; lk.setAttribute('aria-pressed', String(zoneKhoa())); lk.textContent = zoneKhoa() ? 'Đã khóa · bấm để mở khóa' : 'Đang mở khóa · bấm để khóa'; lk.title = 'Khóa: ranh giới vẫn hiện làm mốc nhưng không chắn khi chọn hoặc vẽ nhãn khác'; }
   $('#layers').classList.toggle('open', !!prefs.lyOpen);
   $('#lyHead').setAttribute('aria-expanded', String(!!prefs.lyOpen));
   const hid = cfg.classes.filter(c => hiddenCls.has(c.num)).length;
@@ -1171,3 +1281,5 @@ $('#lsXmApply').addEventListener('click', () => {
     setupAppMode();
   }
 })();
+
+$('#lyZoneLock')?.addEventListener('click', () => datKhoaZone(!zoneKhoa()));

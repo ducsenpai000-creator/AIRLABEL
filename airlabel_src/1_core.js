@@ -1,6 +1,6 @@
 'use strict';
 /* Phiên bản AirLabel: tăng số này mỗi lần phát hành (1.0 -> 1.1 -> ...). Hiện cạnh tên và ghi vào meta của gói xuất. */
-const APP_VERSION = '1.3.1';
+const APP_VERSION = '1.3.5';
 const IN_APP = !!window.AIRLABEL_APP;                   // đang chạy trong app desktop (máy chủ app_server.py)
 /* ============================== Tiện ích ============================== */
 const $ = s => document.querySelector(s);
@@ -95,37 +95,38 @@ const IDB = DISK || (() => {
 /* ============================== Bộ lớp nhãn ============================== */
 const EV_NAME = {khong: 'Không', neu_co: 'Nếu có', bat_buoc: 'Bắt buộc'};
 const TIER_NAME = {1: 'Lớp phủ', 2: 'Bề mặt', 3: 'Công trình', 4: 'Đối tượng', 9: 'Đặc biệt'};
-const Cl = (num, code, name, group, geom, ev, tier, color, air, min) => ({num, code, name, group, geom, ev, tier, color, air: !!air, min});
+const TIER_ORD = {1: '10–14', 2: '20–24', 3: '30–35', 4: '40–49', 9: ''};     // dải draw_order mỗi tầng (Quy trình V2, Hình 1)
+const Cl = (num, code, name, group, geom, ev, tier, color, air, min, ord) => ({num, code, name, group, geom, ev, tier, color, air: !!air, min, ...(ord != null ? {ord} : {})});
 const PRESETS = {
-  v2: {name: 'Sân bay V2 – 26 đối tượng', ver: 2, zone: true, ignore: 27, nen: 28, classes: [
+  v2: {name: 'Sân bay V2 – 26 đối tượng', ver: 5, zone: true, ignore: 27, nen: 28, classes: [
     // Màu theo ô STT trong Hướng dẫn nhanh cho người gán nhãn V2 (trùng màu lớp trong QGIS và ảnh xem trước)
-    Cl(1, 'DuongBang', 'Đường băng', 'A', 'polygon', 'khong', 2, '#e41a1c', 1, 60),
-    Cl(2, 'DuongLan', 'Đường lăn', 'A', 'polygon', 'khong', 2, '#4daf4a', 1, 30),
-    Cl(3, 'DuongGiaoThong', 'Đường giao thông', 'A', 'polygon', 'khong', 2, '#377eb8', 0, 20),
-    Cl(4, 'BaiDoMayBay', 'Bãi đỗ máy bay', 'A', 'polygon', 'khong', 2, '#ff7f00', 1, 60),
-    Cl(5, 'NhaChuaMayBay', 'Nhà chứa máy bay có mái che', 'A', 'polygon', 'khong', 3, '#984ea3', 1, 30),
-    Cl(6, 'NhaKhoXuong', 'Nhà kho, xưởng', 'A', 'polygon', 'neu_co', 3, '#a65628', 0, 20),
-    Cl(7, 'NhaKhac', 'Nhà khác', 'A', 'polygon', 'khong', 3, '#f781bf', 0, 12),
-    Cl(8, 'KhuCayRam', 'Khu cây rậm', 'A', 'polygon', 'khong', 1, '#006d2c', 0, 80),
-    Cl(9, 'KhuThamCo', 'Khu thảm cỏ', 'A', 'polygon', 'khong', 1, '#a1d99b', 0, 80),
-    Cl(10, 'DatTrong', 'Đất trống', 'A', 'polygon', 'khong', 1, '#d9b38c', 0, 80),
-    Cl(11, 'BaiDoXe', 'Bãi đỗ xe', 'B', 'polygon', 'khong', 2, '#999999', 0, 30),
-    Cl(12, 'NhaOCaoTang', 'Nhà ở cao tầng', 'B', 'polygon', 'bat_buoc', 3, '#6a3d9a', 0, 20),
-    Cl(13, 'KhoVuKhi', 'Kho vũ khí', 'B', 'polygon', 'bat_buoc', 3, '#b15928', 1, 20),
-    Cl(14, 'KhoNhienLieu', 'Kho nhiên liệu', 'B', 'polygon', 'bat_buoc', 3, '#fb9a99', 1, 20),
-    Cl(15, 'MatNuoc', 'Mặt nước', 'B', 'polygon', 'khong', 1, '#1f78b4', 0, 40),
-    Cl(16, 'KhuDangXayDung', 'Khu vực đang xây dựng', 'B', 'polygon', 'khong', 1, '#fdbf6f', 0, 60),
-    Cl(17, 'MayBayVanTai', 'Máy bay vận tải', 'B', 'bbox', 'bat_buoc', 4, '#00ffff', 1, 9),
-    Cl(18, 'MayBayNemBom', 'Máy bay ném bom', 'B', 'bbox', 'bat_buoc', 4, '#ff00ff', 1, 9),
-    Cl(19, 'MayBayChienDau', 'Máy bay chiến đấu', 'B', 'bbox', 'neu_co', 4, '#ffff00', 1, 9),
-    Cl(20, 'MayBayTrucThang', 'Máy bay trực thăng', 'B', 'bbox', 'khong', 4, '#00ff7f', 1, 9),
-    Cl(21, 'UAV', 'UAV', 'B', 'bbox', 'bat_buoc', 4, '#ff6347', 1, 4),
-    Cl(22, 'XeCon', 'Xe con', 'B', 'bbox', 'khong', 4, '#ffffff', 0, 4),
-    Cl(23, 'XeTai', 'Xe tải', 'B', 'bbox', 'khong', 4, '#c0c0c0', 0, 4),
-    Cl(24, 'XeKhac', 'Xe khác', 'B', 'bbox', 'neu_co', 4, '#8dd3c7', 0, 4),
-    Cl(25, 'XeTenLua', 'Xe tên lửa', 'C', 'bbox', 'bat_buoc', 4, '#d62728', 1, 4),
-    Cl(26, 'XeTang', 'Xe tăng', 'C', 'bbox', 'khong', 4, '#7f7f00', 1, 4),
-    Cl(27, 'VungChuaXacDinh', 'Vùng chưa xác định (Ignore)', 'Đặc biệt', 'polygon', 'khong', 9, '#000000', 0, 0),
+    Cl(1, 'DuongBang', 'Đường băng', 'A', 'polygon', 'khong', 2, '#e41a1c', 1, 60, 24),
+    Cl(2, 'DuongLan', 'Đường lăn', 'A', 'polygon', 'khong', 2, '#4daf4a', 1, 30, 23),
+    Cl(3, 'DuongGiaoThong', 'Đường giao thông', 'A', 'polygon', 'khong', 2, '#377eb8', 0, 20, 20),
+    Cl(4, 'BaiDoMayBay', 'Bãi đỗ máy bay', 'A', 'polygon', 'khong', 2, '#ff7f00', 1, 60, 22),
+    Cl(5, 'NhaChuaMayBay', 'Nhà chứa máy bay có mái che', 'A', 'polygon', 'khong', 3, '#984ea3', 1, 30, 35),
+    Cl(6, 'NhaKhoXuong', 'Nhà kho, xưởng', 'A', 'polygon', 'neu_co', 3, '#a65628', 0, 20, 31),
+    Cl(7, 'NhaKhac', 'Nhà khác', 'A', 'polygon', 'khong', 3, '#f781bf', 0, 12, 30),
+    Cl(8, 'KhuCayRam', 'Khu cây rậm', 'A', 'polygon', 'khong', 1, '#006d2c', 0, 80, 10),
+    Cl(9, 'KhuThamCo', 'Khu thảm cỏ', 'A', 'polygon', 'khong', 1, '#a1d99b', 0, 80, 11),
+    Cl(10, 'DatTrong', 'Đất trống', 'A', 'polygon', 'khong', 1, '#d9b38c', 0, 80, 12),
+    Cl(11, 'BaiDoXe', 'Bãi đỗ xe', 'B', 'polygon', 'khong', 2, '#999999', 0, 30, 21),
+    Cl(12, 'NhaOCaoTang', 'Nhà ở cao tầng', 'B', 'polygon', 'bat_buoc', 3, '#6a3d9a', 0, 20, 32),
+    Cl(13, 'KhoVuKhi', 'Kho vũ khí', 'B', 'polygon', 'bat_buoc', 3, '#b15928', 1, 20, 34),
+    Cl(14, 'KhoNhienLieu', 'Kho nhiên liệu', 'B', 'polygon', 'bat_buoc', 3, '#fb9a99', 1, 20, 33),
+    Cl(15, 'MatNuoc', 'Mặt nước', 'B', 'polygon', 'khong', 1, '#1f78b4', 0, 40, 13),
+    Cl(16, 'KhuDangXayDung', 'Khu vực đang xây dựng', 'B', 'polygon', 'khong', 1, '#fdbf6f', 0, 60, 14),
+    Cl(17, 'MayBayVanTai', 'Máy bay vận tải', 'B', 'bbox', 'bat_buoc', 4, '#00ffff', 1, 9, 47),
+    Cl(18, 'MayBayNemBom', 'Máy bay ném bom', 'B', 'bbox', 'bat_buoc', 4, '#ff00ff', 1, 9, 48),
+    Cl(19, 'MayBayChienDau', 'Máy bay chiến đấu', 'B', 'bbox', 'neu_co', 4, '#ffff00', 1, 9, 49),
+    Cl(20, 'MayBayTrucThang', 'Máy bay trực thăng', 'B', 'bbox', 'khong', 4, '#00ff7f', 1, 9, 46),
+    Cl(21, 'UAV', 'UAV', 'B', 'bbox', 'bat_buoc', 4, '#ff6347', 1, 4, 45),
+    Cl(22, 'XeCon', 'Xe con', 'B', 'bbox', 'khong', 4, '#ffffff', 0, 4, 40),
+    Cl(23, 'XeTai', 'Xe tải', 'B', 'bbox', 'khong', 4, '#c0c0c0', 0, 4, 41),
+    Cl(24, 'XeKhac', 'Xe khác', 'B', 'bbox', 'neu_co', 4, '#8dd3c7', 0, 4, 42),
+    Cl(25, 'XeTenLua', 'Xe tên lửa', 'C', 'bbox', 'bat_buoc', 4, '#d62728', 1, 4, 44),
+    Cl(26, 'XeTang', 'Xe tăng', 'C', 'bbox', 'khong', 4, '#7f7f00', 1, 4, 43),
+    Cl(27, 'normal', 'Normal', 'Đặc biệt', 'polygon', 'khong', 9, '#000000', 0, 0, 99),
   ]},
   custom: {name: 'Tự tạo', zone: false, ignore: null, nen: null, classes: [
     Cl(1, 'Lop1', 'Lớp 1', 'A', 'polygon', 'khong', 2, '#0d9488', 0, 20),
@@ -144,12 +145,12 @@ let cfg = (() => {
 const saveCfg = () => store.set('airlabel.cfg', JSON.stringify(cfg));
 const clsByNum = n => cfg.classes.find(c => c.num === n) || null;
 const nenNum = () => cfg.nen ?? (Math.max(0, ...cfg.classes.map(c => c.num)) + 1);
-const burnRank = c => c.tier * 1000 + (1000 - c.num);  // tầng cao vẽ sau; cùng tầng: số nhỏ ưu tiên (đường băng đè đường lăn)
+const burnRank = c => c.tier * 1000 + (c.ord != null ? c.ord : 1000 - c.num);  // tầng cao vẽ sau; cùng tầng: số nhỏ ưu tiên (đường băng đè đường lăn)
 const aiForbidden = c => c.ev === 'bat_buoc';
 
 /* ============================== Tùy chọn ============================== */
 const prefs = Object.assign({nodes: true, snap: 4, fill: 0.35, theme: 'auto', anim: true, coord: 'fake', tab: 'obj', nv: '', lo: '',
-  fmtV2: true, fmtSubmit: false, fmtCoco: false, fmtYolo: false, scope: 'cur', dest: 'zip'},
+  scope: 'final', dest: 'zip'},
   (() => { try { return JSON.parse(store.get('airlabel.prefs') || '{}'); } catch { return {}; } })());
 const savePrefs = () => store.set('airlabel.prefs', JSON.stringify(prefs));
 if (prefs.coord !== 'fake') prefs.coord = 'fake';      // tọa độ pixel kiểu mẫu AIR_0042 (quy trình cũ) đã bỏ ở 1.2
@@ -170,7 +171,7 @@ let server = null;                 // thông tin máy chủ khi chạy qua Mo-Ai
 
 const safeId = s => (String(s).replace(/\.[^.]+$/, '').replace(/[^A-Za-z0-9_\-]+/g, '_').replace(/^_+|_+$/g, '') || 'anh');
 function newImageRecord(id, name, kind){
-  return {id, name, kind, w: 0, h: 0, geo: null, status: 'Dang_gan', zone: null, reviewed: [], feats: [], nextFid: 1,
+  return {id, name, kind, w: 0, h: 0, geo: null, status: 'Dang_gan', nguoi_sua: false, zone: null, reviewed: [], feats: [], nextFid: 1,
     minutes: 0, created: nowISO(), finalized: null, history: [{t: nowISO(), su_kien: 'khoi_tao'}], qc: null, prelabel: null, added: Date.now()};
 }
 const persistState = img => {
@@ -413,6 +414,40 @@ function restyle(r){
   if (selected.has(r.fid) && r.layer.bringToFront) r.layer.bringToFront();
 }
 const restyleAll = () => feats.forEach(restyle);
+/* ===== Khóa ranh giới sân bay: khóa thì ranh giới vẫn hiện nhưng không bắt chuột (không chọn, không sửa nút, không che nhãn bên dưới)
+   và nằm dưới cùng; mở khóa thì nổi lên trên để chọn và sửa. Mặc định khóa. ===== */
+const zoneKhoa = () => prefs.zoneLock !== false;
+function ganKhoaZone(r){
+  if (!r || r.cls !== ZONE_CLS) return;
+  r.layer.options.interactive = !zoneKhoa();
+  try { if (r.layer._map) zoneKhoa() ? r.layer.bringToBack() : r.layer.bringToFront(); } catch {}
+}
+function datKhoaZone(on, im){
+  prefs.zoneLock = !!on; savePrefs();
+  if (on) {
+    if (editingId != null && feats.get(editingId)?.cls === ZONE_CLS) stopEdit();
+    if ([...selected].some(id => feats.get(id)?.cls === ZONE_CLS)) select([...selected].filter(id => feats.get(id)?.cls !== ZONE_CLS));
+  }
+  feats.forEach(ganKhoaZone);
+  if (typeof renderLayers === 'function') renderLayers();
+  if (typeof renderMode === 'function') renderMode();
+  renderObj();
+  if (!im) toast(on ? 'Đã khóa ranh giới sân bay: vẫn hiện để làm mốc, không còn chắn khi chọn hoặc vẽ nhãn khác.' : 'Đã mở khóa ranh giới sân bay: bấm lên ranh giới để chọn và sửa nút.', 'ok');
+}
+/* Nút khóa trên thanh công cụ / phím Z. Khóa -> mở khóa: chọn luôn ranh giới (nếu chỉ có một) và hiện nút để kéo chỉnh. */
+function doiKhoaZone(){
+  if (!cur || !cfg.zone) return;
+  if (!zoneKhoa()) { datKhoaZone(true); return; }
+  const zs = [...feats.values()].filter(r => r.cls === ZONE_CLS);
+  if (!zs.length) { toast('Ảnh chưa có ranh giới sân bay. Bấm S để vẽ.', 'warn'); return; }
+  if (tool !== 'select') setTool('select');
+  if (hiddenCls.has(ZONE_CLS)) setClsVisible(ZONE_CLS, true);
+  datKhoaZone(false, true);
+  if (zs.length === 1) {
+    select([zs[0].fid]); startEdit(zs[0].fid);
+    toast('Đã mở khóa ranh giới sân bay: kéo nút để chỉnh, Alt + bấm cạnh để thêm nút. Bấm Z hoặc nút khóa để khóa lại.', 'ok', 7000);
+  } else toast('Đã mở khóa: bấm lên ranh giới muốn chỉnh để chọn. Bấm Z để khóa lại.', 'ok', 6000);
+}
 function register(rec){
   const layer = layerFromPix(rec.geom);
   if (!layer) return null;
@@ -422,6 +457,7 @@ function register(rec){
   feats.set(r.fid, r);
   if (!hiddenCls.has(r.cls)) group.addLayer(layer);
   restyle(r);
+  ganKhoaZone(r);
   if (cur && r.fid >= cur.nextFid) cur.nextFid = r.fid + 1;
   return r;
 }
@@ -441,6 +477,7 @@ function replaceGeom(r, geom){
   r.layer = layer; layer._fid = r.fid; layer.on('click', onLayerClick);
   if (!hiddenCls.has(r.cls)) group.addLayer(layer);
   restyle(r);
+  ganKhoaZone(r);
   return true;
 }
 const nextFid = () => cur.nextFid++;
@@ -464,6 +501,7 @@ function updateUndoButtons(){
   u.title = drawing ? 'Bỏ điểm vừa đặt (Ctrl+Z)' : undoStack.length ? `Hoàn tác: ${undoStack.at(-1).label} (Ctrl+Z)` : 'Chưa có thao tác để hoàn tác';
   r.title = redoStack.length && !drawing ? `Làm lại: ${redoStack.at(-1).label} (Ctrl+Y)` : 'Chưa có thao tác để làm lại';
 }
+let capKhongUndo = false;
 function applySnap(snaps){
   const ids = [];
   snaps.forEach(({fid, rec}) => {
@@ -471,7 +509,7 @@ function applySnap(snaps){
     if (rec) { register(rec); ids.push(fid); }
   });
   select(ids.filter(id => feats.has(id)));
-  changed();
+  capKhongUndo = true; try { changed(); } finally { capKhongUndo = false; }
 }
 function undo(){
   if (rbox.pts.length) { rbox.pts.pop(); drawRbox(); updateUndoButtons(); return; }
@@ -506,19 +544,27 @@ function onLayerClick(e){
   if (tool !== 'select' || erase) return;
   L.DomEvent.stopPropagation(e);
   const fid = e.target._fid;
+  if (feats.get(fid)?.cls === ZONE_CLS && zoneKhoa()) return;                // ranh giới đang khóa: bỏ qua
   if (e.originalEvent.shiftKey) {
     if (selected.has(fid)) selected.delete(fid); else selected.add(fid);
     select([...selected]);
+    if (selected.size > 1 && prefs.tab !== 'obj') showTab('obj');   // chọn nhiều để gộp/tách: tự về tab Đối tượng
   } else select([fid]);
 }
 function select(ids){
+  if (zoneKhoa() && ids.some(i => feats.get(i)?.cls === ZONE_CLS)) {         // ranh giới khóa thì không chọn được
+    const con = ids.filter(i => feats.get(i)?.cls !== ZONE_CLS);
+    if (!con.length) toastAction('Ranh giới sân bay đang khóa nên không chọn được.', 'Mở khóa', () => { datKhoaZone(false, true); toast('Đã mở khóa ranh giới sân bay.', 'ok'); }, 6000);
+    ids = con;
+  }
   const prev = [...selected];
   selected.clear(); ids.forEach(i => { if (feats.has(i)) selected.add(i); });
   prev.forEach(i => { const r = feats.get(i); if (r) restyle(r); });
   selected.forEach(i => restyle(feats.get(i)));
   if (editingId != null && !(selected.size === 1 && selected.has(editingId))) stopEdit();
   if (selected.size === 1 && prefs.nodes && tool === 'select') startEdit([...selected][0]);
-  renderObj(); renderMode(); scheduleList();
+  mhFocus = null;
+  renderObj(); renderMode(); scheduleList(); scheduleMergeHints(); if (typeof capNhatToaDo === 'function') capNhatToaDo();
 }
 function pmOptions(r){
   const n = nodeCount(r);
@@ -889,14 +935,14 @@ function setTool(t, opt = {}){
   const line = contrastFor(col);                       // đường nối giữa các nút khi đang vẽ: mảnh, khác màu lớp
   setNodeColors(col);
   if (t === 'poly' || t === 'sanbay' || t === 'hole')
-    map.pm.enableDraw('Polygon', {continueDrawing: t !== 'hole', snappable: prefs.snap > 0, snapDistance: prefs.snap || 1, tooltips: false, cursorMarker: true,
+    map.pm.enableDraw('Polygon', {continueDrawing: t === 'poly', snappable: prefs.snap > 0, snapDistance: prefs.snap || 1, tooltips: false, cursorMarker: true,
       pathOptions: style, templineStyle: {color: line, weight: 1.2, ...R}, hintlineStyle: {color: line, dashArray: [4, 4], weight: 1.2, ...R}});
   if (t === 'rect') map.pm.enableDraw('Rectangle', {continueDrawing: true, tooltips: false, cursorMarker: true, pathOptions: style});
   map.dragging[t === 'sam' && !samLocalOk() ? 'disable' : 'enable']();
   map.boxZoom[t === 'sam' ? 'disable' : 'enable']();
   if (t === 'select' && selected.size === 1 && prefs.nodes) startEdit([...selected][0]);
   updateCursorMode();
-  renderMode(); if (t === 'sam') samHint();
+  renderMode(); if (t === 'sam') samHint(); scheduleMergeHints();
 }
 map.on('pm:create', e => {
   const layer = e.layer;
@@ -908,6 +954,8 @@ map.on('pm:create', e => {
   if (tool === 'sanbay') {
     register({fid, cls: ZONE_CLS, geom, src: 'tay'});
     if (cfg.zone && cur.zone !== 'polygon') { cur.zone = 'polygon'; toast('Đã khai báo ảnh có ranh giới sân bay.'); }
+    datKhoaZone(true, true);                           // vẽ xong thì khóa: công cụ S thoát, vẽ nhãn khác ngay được
+    toast('Đã vẽ ranh giới sân bay và khóa lại. Chọn lớp rồi vẽ nhãn trong vùng; mở khóa ở bảng Lớp hiển thị khi cần sửa ranh giới.', 'ok', 6000);
   } else {
     const c = clsByNum(activeCls);
     // vẽ bằng R: bbox thường (thẳng, không xoay); polygon của lớp khung: đổi thành bbox xoay ôm sát
@@ -917,6 +965,8 @@ map.on('pm:create', e => {
     if (b && e.shape === 'Polygon') toast(`${c.name} là lớp khung: đã đổi vùng vừa vẽ thành khung chữ nhật ôm sát. Lần sau dùng R (thẳng) hoặc B (xoay).`);
   }
   changed(); renderObj();
+  mhFocus = fid;                                        // vừa vẽ xong: hiện nút Gộp với vùng cùng lớp chạm hoặc đè lên
+  scheduleMergeHints();
 });
 map.on('pm:drawend', () => setTimeout(() => {
   if (['poly', 'rect', 'sanbay', 'hole'].includes(tool) && LIBS.pm && !map.pm.globalDrawModeEnabled()) setTool('select');
@@ -1009,8 +1059,7 @@ function applyHoleCut(cutGeom){
   select([fid]); changed();
   toast(created.length ? `Khoét đứt vùng: đã tách thành ${created.length + 1} vùng riêng. Bấm phần muốn bỏ rồi Delete.` : 'Đã khoét lỗ. Ctrl+Z để quay lại.', 'ok');
 }
-function mergeSelected(){
-  const ids = [...selected];
+function mergeSelected(ids = [...selected]){
   if (ids.length < 2) { toast('Chọn ít nhất 2 vùng (Shift + bấm) để gộp.'); return; }
   if (ids.some(id => isBox(feats.get(id)))) { toast('Khung bbox (máy bay, xe…) mỗi khung là một đối tượng, không gộp được.', 'warn'); return; }
   if (!LIBS.clip) { toast('Thiếu thư viện gộp vùng.', 'bad'); return; }
@@ -1106,9 +1155,46 @@ function assignClass(num){
 }
 
 /* ============================== Thay đổi và tự lưu ============================== */
+/* Trạng thái hiển thị "AI gán": ảnh chỉ có vùng AI vẽ sẵn, người chưa sửa gì. Mọi thay đổi khác (vẽ, sửa nút, đổi lớp, xóa, hoàn tác…)
+   đều tính là người sửa: cur.nguoi_sua = true, ảnh về "Đang gán". Các chỗ AI vẽ sẵn gọi changedByAI() thay cho changed(). */
+let aiDangVe = false;
+function changedByAI(){ aiDangVe = true; try { changed(); } finally { aiDangVe = false; } }
+/* ===== Vùng normal (lớp 27) không được chồng lên ranh giới sân bay =====
+   Có ranh giới sân bay trong ảnh thì mọi vùng normal tự bị khoét phần nằm trong ranh giới (có thể thành vùng có lỗ hoặc nhiều mảnh; nằm trọn bên trong thì bỏ).
+   Chạy mỗi khi nhãn đổi; gộp chung vào bước hoàn tác của thao tác vừa làm. Khi xuất gói, capNormalRecs (2_geom.js) làm lại một lần nữa cho chắc. */
+let capSig = '';
+function capNormal(khongUndo){
+  if (!cur || !LIBS.clip || cfg.ignore == null) return false;
+  const zr = [], nr = [];
+  feats.forEach(r => { if (r.cls === ZONE_CLS) zr.push(r); else if (r.cls === cfg.ignore) nr.push(r); });
+  if (!zr.length || !nr.length) { capSig = ''; return false; }
+  const sigOf = () => [...zr, ...nr].filter(r => feats.has(r.fid)).map(r => r.fid + ':' + JSON.stringify(pixGeom(r.layer).coordinates)).join('|');
+  const sig = sigOf(); if (sig === capSig) return false;
+  const zones = zr.flatMap(r => polysOf(serialize(r).geom)), snaps = []; let bo = 0;
+  nr.forEach(r => {
+    const s0 = serialize(r); let res;
+    try { res = polygonClipping.difference(polysOf(s0.geom), zones); } catch { return; }
+    const dien = res.reduce((a, p) => a + polyArea(p), 0);
+    if (s0 && geomArea(s0.geom) - dien < 0.5) return;                       // không có phần nào nằm trong ranh giới
+    snaps.push({fid: r.fid, rec: s0});
+    if (!res.length) { removeRec(r.fid); bo++; } else replaceGeom(r, geomFromPolys(res));
+  });
+  capSig = sigOf();
+  if (!snaps.length) return false;
+  if (!khongUndo) {
+    const last = undoStack.at(-1), co = new Set((last?.before || []).map(b => b.fid)), them = snaps.filter(x => !co.has(x.fid));
+    if (last) last.before.push(...them); else pushUndo('khoét vùng normal', snaps);
+  }
+  select([...selected].filter(id => feats.has(id)));
+  toast(bo ? `Vùng normal nằm trọn trong ranh giới sân bay nên đã bỏ (${bo}); các vùng còn lại được khoét phần chồng lên ranh giới.` : 'Vùng normal không chồng lên ranh giới sân bay: đã tự khoét phần nằm trong ranh giới (Ctrl+Z để quay lại).', 'ok', 5000);
+  return true;
+}
 function changed(){
   if (!cur) return;
+  capNormal(capKhongUndo);
   dirty = true;
+  if (!aiDangVe) cur.nguoi_sua = true;
+  else if (cur.nguoi_sua == null) cur.nguoi_sua = [...feats.values()].some(r => r.src !== 'ai');   // ảnh tạo từ bản cũ: có vùng người vẽ thì coi là đã sửa
   if (cur.status !== 'Dang_gan') {
     cur.history.push({t: nowISO(), su_kien: 'sua_sau_chot', truoc: cur.status});
     cur.status = 'Dang_gan'; cur.qc = null;
@@ -1116,7 +1202,7 @@ function changed(){
   }
   cur.qc = cur.qc ? {...cur.qc, cu: true} : null;
   markDirty();
-  renderClasses(); renderImages(); renderHeader(); renderQCBadge(); scheduleMask(); scheduleList(); snapInvalidate(); scheduleNames();
+  renderClasses(); renderImages(); renderHeader(); renderQCBadge(); scheduleMask(); scheduleList(); snapInvalidate(); scheduleNames(); scheduleMergeHints(); if (typeof capNhatToaDo === 'function') capNhatToaDo();
 }
 /* ===== Lưu: tự lưu theo chu kỳ (mặc định 60 giây, người dùng chọn) hoặc lưu thủ công (Ctrl+S / nút Lưu).
    Chuyển ảnh, chốt ảnh, xuất gói luôn lưu trước. Đóng trang khi còn thay đổi chưa lưu thì trình duyệt hỏi lại. ===== */

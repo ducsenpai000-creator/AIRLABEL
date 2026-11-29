@@ -27,7 +27,7 @@ const GUIDE = {
   XeKhac: 'Phương tiện mặt đất không phải xe con, xe tải.',
   XeTenLua: 'Xe dài mang ống phóng; chỉ gán khi có bằng chứng.',
   XeTang: 'Bánh xích, tháp pháo (ảnh minh hoạ là sơ đồ).',
-  VungChuaXacDinh: 'Chỗ không thấy rõ (bóng, mây, ảnh mờ) hoặc không đủ căn cứ phân loại. Không đoán; pixel vùng này bị bỏ qua khi huấn luyện.',
+  normal: 'Chỗ không thấy rõ (bóng, mây, ảnh mờ) hoặc không đủ căn cứ phân loại. Không đoán; pixel vùng này bị bỏ qua khi huấn luyện.',
 };
 const GUIDE_CODES = Object.keys(GUIDE).slice(0, 26);
 const sampleUrl = code => { const k = GUIDE_CODES.indexOf(code); return k < 0 ? null : `mau/${String(k + 1).padStart(2, '0')}_${code}.jpg`; };
@@ -38,7 +38,7 @@ const RULES = [
   'Bề mặt, công trình, lớp phủ vẽ polygon bám ranh giới nhìn thấy.',
   'Máy bay, UAV, xe vẽ hình chữ nhật xoay ôm sát, mỗi phương tiện một khung.',
   'Vẽ theo thứ tự lớp phủ, bề mặt, công trình, đối tượng; không cần cắt lỗ chừa chỗ cho lớp trên.',
-  'Không đoán: chỗ không thấy rõ đưa vào VungChuaXacDinh; nhà chưa rõ công năng dùng NhaKhac.',
+  'Không đoán: chỗ không thấy rõ đưa vào normal; nhà chưa rõ công năng dùng NhaKhac.',
   'Lớp cần bằng chứng phải điền XACMINH cho từng đối tượng.',
   'Không vẽ VungNen; chương trình tự tính.',
   'Sửa nhãn sau khi nộp thì phải chốt lại và nộp với nhãn lô mới (ví dụ B01_v02).',
@@ -52,7 +52,7 @@ function classCardHTML(c, opt = {}){
     <div class="cbody"><div class="row"><span class="stt" style="--c:${c.color}">${c.num}</span><b class="grow">${esc(c.name)}</b></div>
       <span class="mono hint">${esc(c.code)}</span>
       ${hint ? `<p>${esc(hint)}</p>` : ''}
-      <div class="row"><span class="tag ${c.geom === 'bbox' ? 'box' : ''}">${geomLabel(c)}</span><span class="tag ${c.ev === 'bat_buoc' ? 'ev' : ''}">Bằng chứng: ${EV_NAME[c.ev]}</span>${c.tier !== 9 ? `<span class="tag">${TIER_NAME[c.tier] || ''}</span>` : ''}</div></div></div>`;
+      <div class="row"><span class="tag ${c.geom === 'bbox' ? 'box' : ''}">${geomLabel(c)}</span><span class="tag ${c.ev === 'bat_buoc' ? 'ev' : ''}">Bằng chứng: ${EV_NAME[c.ev]}</span>${c.tier !== 9 ? `<span class="tag" title="Tầng vẽ: tầng cao đè lên tầng thấp; cùng tầng thì số draw_order lớn đè lên">Tầng ${c.tier} · ${TIER_NAME[c.tier] || ''}${c.ord != null ? ` · vẽ ${c.ord}` : ''}</span>` : '<span class="tag" title="Luôn nằm trên cùng khi tạo mask">Đặc biệt · trên cùng</span>'}</div></div></div>`;
 }
 function renderGuideDialog(){
   const groups = {A: 'Nhóm A · đối tượng phổ biến', B: 'Nhóm B · có thể xuất hiện', C: 'Nhóm C · đặc thù', 'Đặc biệt': 'Lớp đặc biệt'};

@@ -25,9 +25,9 @@
           <button class="btn pri grow" id="btnAddImg" type="button">Thêm ảnh</button>
           <button class="btn" id="btnAddDir" type="button" title="Chọn cả thư mục ảnh">Thư mục</button>
         </div>
-        <input type="file" id="inImg" accept=".tif,.tiff,.png,.jpg,.jpeg,.webp,.zip,image/*" multiple hidden>
+        <input type="file" id="inImg" accept=".tif,.tiff,.zip" multiple hidden>
         <input type="file" id="inDir" webkitdirectory multiple hidden>
-        <div class="drop" id="dropHint">Kéo thả ảnh TIF, PNG, JPG hoặc gói ảnh + nhãn (.zip) từ File Explorer vào đây hoặc vào bản đồ</div>
+        <div class="drop" id="dropHint">Kéo thả ảnh TIF có tọa độ (.tif) hoặc gói nộp V2 (.zip) từ File Explorer vào đây hoặc vào bản đồ</div>
       </div>
       <div class="selbar" id="imgSelBar" hidden>
         <label class="selall"><input type="checkbox" id="imgSelAll"><span id="imgSelN">Chọn tất cả</span></label>
@@ -55,6 +55,7 @@
         <button type="button" data-tool="sam" title="SAM: bấm lên đối tượng để AI tách mép, Enter để nhận (A)" aria-label="SAM" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M4 9V4"/><path d="M12 8l1.2 2.8L16 12l-2.8 1.2L12 16l-1.2-2.8L8 12l2.8-1.2z" fill="currentColor"/></svg><span class="k">A</span></button>
         <hr>
         <button type="button" data-act="nodes" title="Hiện nút để kéo sửa khi chọn một vùng (E)" aria-label="Hiện nút"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 18L9 6l10 4-4 9z"/><circle cx="5" cy="18" r="2" fill="currentColor"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="19" cy="10" r="2" fill="currentColor"/><circle cx="15" cy="19" r="2" fill="currentColor"/></svg><span class="k">E</span></button>
+        <button type="button" data-act="zonelock" title="Khóa / mở khóa ranh giới sân bay (Z). Mở khóa để chọn và kéo nút chỉnh ranh giới" aria-label="Khóa ranh giới sân bay" aria-pressed="true"><svg class="lk-on" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><svg class="lk-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.6-1.6"/></svg><span class="k">Z</span></button>
         <button type="button" data-act="undo" title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
         <button type="button" data-act="redo" title="Làm lại (Ctrl+Y hoặc Ctrl+Shift+Z)" aria-label="Làm lại"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
         <button type="button" data-act="fit" title="Xem toàn ảnh (F)" aria-label="Xem toàn ảnh"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span class="k">F</span></button>
@@ -81,6 +82,7 @@
           <div class="ly-sub"><span id="lyClsInfo"></span></div>
           <div class="ly-sub ly-btns"><button class="btn ghost" type="button" id="lyAllOn">Hiện mọi lớp</button><button class="btn ghost" type="button" id="lyAllOff">Ẩn mọi lớp</button></div>
           <label class="ly-row" id="lyZoneRow"><input type="checkbox" id="lyZone"><span>Ranh giới sân bay</span></label>
+          <div class="ly-sub"><button class="btn ghost" type="button" id="lyZoneLock" aria-pressed="true"></button></div>
           <hr>
           <label class="ly-row"><input type="checkbox" id="lyMask"><span>Mask lớp (như khi xuất)</span><kbd>M</kbd></label>
           <label class="ly-sub">Độ đậm <input type="range" id="lyMaskOp" min="0.1" max="1" step="0.05" aria-label="Độ đậm mask"></label>
@@ -97,7 +99,7 @@
       <div class="empty-map" id="emptyMap">
         <div class="card">
           <h2>Thêm ảnh từ máy để bắt đầu gán nhãn</h2>
-          <p class="hint">Hỗ trợ GeoTIFF (giữ nguyên hệ tọa độ), PNG, JPG. Kéo thả từ File Explorer, hoặc bấm nút dưới. Ảnh chỉ mở trong trình duyệt này, không tải lên đâu.</p>
+          <p class="hint">Chỉ nhận ảnh GeoTIFF có tọa độ (Quy trình V2). Kéo thả từ File Explorer, hoặc bấm nút dưới. Ảnh chỉ mở trong trình duyệt này, không tải lên đâu.</p>
           <div class="row"><button class="btn pri" type="button" data-click="btnAddImg">Thêm ảnh</button><button class="btn" type="button" data-click="btnAddDir">Chọn thư mục</button></div>
           <p class="hint">Bộ lớp đang dùng: <b id="presetName"></b>. Đổi trong tab Cài đặt.</p>
         </div>
@@ -138,7 +140,7 @@
             <div class="row"><h3 class="grow">Lớp đang vẽ</h3><button class="btn" type="button" id="btnGuide">Danh mục lớp và 10 quy tắc</button></div>
             <div id="clsCard"></div>
             <p class="hint">Bấm một lớp để chọn làm lớp vẽ (phím 1–9, 0 cho 10 lớp đầu). Nếu đang chọn vùng, lớp được gán luôn cho vùng đó.</p>
-            <input type="text" id="clsFilter" placeholder="Tìm lớp theo tên hoặc mã" aria-label="Tìm lớp">
+            <div class="row"><input type="text" id="clsFilter" class="grow" placeholder="Tìm lớp theo tên hoặc mã" aria-label="Tìm lớp"><select id="clsGroupBy" aria-label="Cách xếp lớp" title="Tầng vẽ theo Quy trình V2: tầng cao đè lên tầng thấp khi tạo mask; cùng tầng thì số vẽ (draw_order) lớn đè lên"><option value="tang">Theo tầng</option><option value="nhom">Theo nhóm</option></select></div>
             <div class="row"><button class="btn" type="button" id="btnAddCls2">+ Thêm lớp</button><button class="btn ghost" type="button" id="btnStdColors" title="Đưa màu các lớp về đúng màu trong Hướng dẫn nhanh cho người gán nhãn">Khôi phục màu chuẩn</button></div>
             <p class="hint">Bấm ô màu để đổi màu lớp; ✎ để sửa tên, mã, hình học hoặc xóa lớp. Ô màu có viền chấm là đang khác màu chuẩn.</p>
           </div>
@@ -176,7 +178,7 @@
                 <li><label class="tg"><input type="checkbox"><span>Polygon bám ranh giới, không mảnh vụn</span></label></li>
                 <li><label class="tg"><input type="checkbox"><span>Mỗi phương tiện một hình chữ nhật xoay</span></label></li>
                 <li><label class="tg"><input type="checkbox"><span>Đã điền XACMINH cho lớp bắt buộc</span></label></li>
-                <li><label class="tg"><input type="checkbox"><span>Chỗ không chắc đã đưa vào VungChuaXacDinh</span></label></li>
+                <li><label class="tg"><input type="checkbox"><span>Chỗ không chắc đã đưa vào normal (không vẽ chồng lên ranh giới sân bay)</span></label></li>
                 <li><label class="tg"><input type="checkbox"><span>Chốt ảnh không còn lỗi QC, đã xem ảnh xem trước</span></label></li>
               </ul>
               <p class="hint">Ô tích chỉ để bạn tự rà, không lưu. Các mục có thể kiểm bằng máy đều nằm trong QC ở trên.</p></details>
@@ -184,29 +186,28 @@
         </section>
 
         <section class="panel" data-panel="model">
+          <div class="sec" id="imgInfoSec"><h3 title="Tra cứu trên máy từ dữ liệu có sẵn trong app (OurAirports, Natural Earth), không gọi mạng; ảnh và vị trí không rời máy.">Thông tin ảnh</h3><div id="imgInfo"></div>
+            <div id="vtBox" hidden><input type="search" id="vtTim" class="vt-tim" autocomplete="off" spellcheck="false" aria-label="Tìm sân bay"><ul class="vt-kq" id="vtKq"></ul><div class="row"><button class="btn ghost" type="button" id="vtXoa" hidden>Xóa vị trí đã chọn</button></div></div></div>
           <div class="sec" id="aicsSec">
             <h3>AI vẽ sẵn 5 lớp cơ bản</h3>
             <p class="hint" id="aicsNo">Bản này chưa có model AI đi kèm (chỉ có trong app desktop).</p>
             <div id="aicsBox" hidden>
               <label class="aics-model" id="aicsModelRow" hidden>Model <select id="aicsModel"></select></label>
               <label class="aics-model" id="aicsAoiRow" hidden>Ranh giới <select id="aicsAoi"></select></label>
-              <p class="hint" id="aicsInfo"></p>
+              <p class="hint" id="aicsInfo" hidden></p>
               <p class="hint" id="aicsTai" hidden></p>
               <div class="aics-lop" id="aicsLop">
-                <label class="tg"><input type="checkbox" data-code="SanBay"><span>Ranh giới sân bay<small id="aicsZoneHint">Tính từ đường băng, đường lăn, bãi đỗ; không vẽ đè ranh giới đã có</small></span></label>
+                <label class="tg"><input type="checkbox" data-code="SanBay"><span>Ranh giới sân bay<small id="aicsZoneHint" hidden></small></span></label>
                 <label class="tg"><input type="checkbox" data-code="DuongBang"><span>Đường băng</span></label>
                 <label class="tg"><input type="checkbox" data-code="DuongLan"><span>Đường lăn</span></label>
                 <label class="tg"><input type="checkbox" data-code="DuongGiaoThong"><span>Đường giao thông</span></label>
                 <label class="tg"><input type="checkbox" data-code="BaiDoMayBay"><span>Bãi đỗ máy bay</span></label>
               </div>
               <button class="btn pri" type="button" id="btnAics">AI vẽ sẵn ảnh đang mở</button>
-              <p class="hint" id="samInfo" hidden><b>SAM 2.1 (phím A)</b>: sửa nhanh chỗ AI vẽ sai. Bấm lên đối tượng (Alt + bấm để loại trừ, Shift + kéo để vẽ khung), Enter để nhận thành vùng của lớp đang chọn. Đường dài thì phóng to và nhận từng đoạn.</p>
-              <p class="hint">Chạy bằng GPU của máy (không có thì CPU), ảnh không rời khỏi máy. Có nhiều model thì chọn ở ô Model rồi chạy lại để so: lần chạy sau thay các vùng AI vẽ lần trước, vùng bạn tự vẽ giữ nguyên. Một lần Ctrl+Z bỏ cả lượt AI. AI chỉ gợi ý: rà và sửa từng vùng trước khi chốt (Quy trình V2, mục 7).</p>
             </div>
           </div>
           <div class="sec">
             <h3>Model ONNX (chạy trong trình duyệt)</h3>
-            <p class="hint">Model phân đoạn xuất ra bản đồ lớp. Chạy trên máy người dùng, ảnh không rời khỏi trình duyệt. Theo Quy trình V2: AI chỉ vẽ sẵn lớp đã bật, không bao giờ vẽ lớp cần bằng chứng.</p>
             <div class="row"><button class="btn" type="button" id="btnOnnx">Tải model .onnx từ máy</button><input type="file" id="inOnnx" accept=".onnx" hidden></div>
             <div id="onnxBox" hidden>
               <dl class="kv" id="onnxInfo"></dl>
@@ -244,14 +245,11 @@
         <section class="panel" data-panel="out">
           <div class="sec">
             <h3>Định dạng đầu ra</h3>
-            <label class="tg"><input type="checkbox" id="fmtV2" checked><span>Gói ảnh V2<small>image/ layers/ label/ mask/ meta/ preview/ theo Quy trình V2 mục 8.1</small></span></label>
-            <label class="tg"><input type="checkbox" id="fmtSubmit"><span>Gói nộp kiểm duyệt<small>1_NopBai/&lt;người gán&gt;/&lt;lô&gt;/&lt;mã ảnh&gt;/ kèm manifest.json mã băm SHA-256 (mục 8.3)</small></span></label>
-            <label class="tg"><input type="checkbox" id="fmtCoco"><span>COCO JSON<small>polygon và bbox, một file cho mọi ảnh</small></span></label>
-            <label class="tg"><input type="checkbox" id="fmtYolo"><span>YOLO<small>nhãn phân đoạn (seg) và khung xoay (OBB), kèm data.yaml</small></span></label>
+            <p class="hint" style="margin:0 0 6px">Gói duy nhất theo <b>Quy trình V2 mục 8.3</b>: <code>1_NopBai/&lt;mã người gán&gt;/&lt;lô&gt;/&lt;mã ảnh&gt;/</code> gồm <code>manifest.json</code> (mã băm SHA-256), <code>image/&lt;ID&gt;.tif</code>, <code>layers/</code> (27 lớp, SanBay, BOX, VungNen, mỗi lớp .shp .shx .dbf .prj .cpg), <code>label/&lt;ID&gt;_label.shp</code>, <code>mask/</code> (_mask.tif, _zone.tif), <code>meta/</code> (&lt;ID&gt;.json, &lt;ID&gt;_qc.json), <code>preview/&lt;ID&gt;_overlay.png</code>, <code>qgis/&lt;ID&gt;.qgz</code>. Chỉ ảnh đã chốt.</p>
           </div>
           <div class="sec">
             <h3>Phạm vi và người nộp</h3>
-            <label class="f"><span>Ảnh xuất</span><select id="outScope"><option value="cur">Ảnh đang mở</option><option value="final">Mọi ảnh đã chốt</option><option value="all">Mọi ảnh</option></select></label>
+            <label class="f"><span>Ảnh xuất</span><select id="outScope"><option value="final">Mọi ảnh đã chốt</option><option value="cur">Chỉ ảnh đang mở (phải đã chốt)</option></select></label>
             <div class="grid2">
               <label class="f"><span>Mã người gán</span><input type="text" id="outNV" placeholder="NV01" maxlength="20"></label>
               <label class="f"><span>Lô</span><input type="text" id="outLo" placeholder="B01 hoặc B01_v02" maxlength="20"></label>
@@ -267,18 +265,16 @@
           <div class="sec">
             <h3>Bộ lớp nhãn</h3>
             <label class="f"><span>Loại bài toán</span><select id="presetSel">
-              <option value="v2">Sân bay V2 – 26 đối tượng + Ignore + nền</option>
+              <option value="v2">Sân bay V2 – 26 đối tượng + normal + nền</option>
               <option value="custom">Tự tạo – bài toán khác</option>
             </select></label>
             <label class="tg"><input type="checkbox" id="optZone"><span>Dùng ranh giới sân bay và cột ZONE<small>Tắt với bài toán không phải sân bay</small></span></label>
-            <div class="row"><button class="btn pri" type="button" id="btnAddCls">Thêm lớp mới</button><button class="btn" type="button" id="btnClsCsv">Tải classes.csv</button></div>
+            <div class="row"><button class="btn pri" type="button" id="btnAddCls">Thêm lớp mới</button></div>
             <details><summary>Sửa hoặc xóa lớp</summary><table class="map-tbl" id="clsTbl" style="margin-top:8px"></table></details>
           </div>
           <div class="sec">
             <h3>Tọa độ</h3>
-            <label class="f"><span>Ảnh không có tọa độ (PNG, JPG): gán khi xuất</span><select id="optCoord">
-              <option value="fake">Tọa độ giả UTM 48N, duy nhất theo mã ảnh (Quy trình V2)</option>
-            </select></label>
+            
             <label class="f"><span>Hệ tọa độ xuất (ảnh có tọa độ hoặc đã định vị)</span><select id="optOutCrs"></select></label>
             <p class="hint">Đổi hệ giữ nguyên lưới pixel của ảnh và mask, chỉ tính lại tọa độ; sai số đổi hệ ghi vào meta (thường dưới 1 cm). VN-2000 dùng 7 tham số chuyển đổi chính thức (EPSG:4756). Ảnh chưa có tọa độ thật: dùng nút “Định vị ảnh trên bản đồ nền” ở tab Đối tượng.</p>
           </div>
@@ -359,6 +355,7 @@
       <kbd>Enter</kbd><span>Kết thúc polygon đang vẽ</span>
       <kbd>A</kbd><span>SAM qua máy chủ: kéo khung hoặc bấm điểm</span>
       <kbd>E</kbd><span>Bật/tắt hiện nút khi chọn vùng</span>
+      <kbd>Z</kbd><span>Khóa / mở khóa ranh giới sân bay (mở khóa để chỉnh nút)</span>
       <kbd>Alt + bấm cạnh</kbd><span>Thêm nút</span>
       <kbd>Giữ chuột phải</kbd><span>Rê qua nút để xóa nhanh</span>
       <kbd>J</kbd><span>Gộp các vùng đang chọn</span>

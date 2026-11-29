@@ -73,7 +73,6 @@ function renderAics(){
   });
   $('#btnAics').disabled = !cur || AICS.busy || !LIBS.ort || !aicsReady();
   const sb = document.querySelector('#tools [data-tool="sam"]'); if (sb && samLocalOk()) sb.hidden = false;
-  $('#samInfo').hidden = !samLocalOk();
 }
 async function aicsSession(){
   if (!AICS.session) [AICS.session, AICS.ep] = await aicsOrtSession(AICS.meta.file);
@@ -332,10 +331,10 @@ async function runAics(){
       pushUndo('AI vẽ sẵn', before);
     }
     const tag = [runSeg ? segTag : '', wantZone && aoi ? `${aoi.m.ten} ${aoi.m.phien_ban}` : ''].filter(Boolean).join(' + ');
-    if (segDraw && runSeg) img.prelabelMap = cmap;
+    if (segDraw && runSeg) { img.prelabelMap = cmap; luuPrelabel(img); }
     img.prelabel = {model: tag, luc: nowISO(), lop: [...want]};
     img.history.push({t: nowISO(), su_kien: 'ai_ve_san', model: tag, so_vung: made + (zoneMade ? 1 : 0), ...(tiLe !== 1 ? {ti_le: Math.round(tiLe * 1000) / 1000, ly_do_ti_le: lyDoTiLe} : {})});
-    busy(null); changed(); renderAll();
+    busy(null); changedByAI(); renderAll();
     const sec = Math.round((performance.now() - t0) / 1000), ep = runSeg ? AICS.ep : AICS.aoiEp;
     const parts = [made ? `${made} vùng` : '', zoneMade ? 'ranh giới sân bay' : ''].filter(Boolean).join(' và ');
     toast(parts ? `AI đã vẽ sẵn ${parts} trong ${sec} giây (${ep})${old.length ? ` (thay ${old.length} vùng AI cũ)` : ''}${tiLe !== 1 ? `; ảnh khác độ phân giải model đã học (${lyDoTiLe}) nên AI tự đổi tỉ lệ ×${nf1.format(tiLe)} khi vẽ` : ''}. Rà và sửa từng vùng trước khi chốt.`

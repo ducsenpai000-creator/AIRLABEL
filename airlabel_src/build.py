@@ -20,7 +20,7 @@ CDN = [
 css = "\n".join([(VENDOR / "leaflet.css").read_text(encoding="utf-8"),
                  (VENDOR / "leaflet-geoman.css").read_text(encoding="utf-8"),
                  (SRC / "style.css").read_text(encoding="utf-8")])
-js = "\n".join((SRC / f).read_text(encoding="utf-8") for f in ["0_crs_vn.js", "1_core.js", "2_geom.js", "3_export.js", "9_geo.js", "4_model.js", "11_ai_sanbay.js", "8_guide.js", "10_app.js", "12_ten_nhan.js", "13_sam_local.js", "5_ui.js"])
+js = "\n".join((SRC / f).read_text(encoding="utf-8") for f in ["0_crs_vn.js", "1_core.js", "2_geom.js", "3_export.js", "9_geo.js", "4_model.js", "11_ai_sanbay.js", "8_guide.js", "10_app.js", "12_ten_nhan.js", "13_sam_local.js", "14_goi_y_gop.js", "16_toa_do_nhan.js", "5_ui.js"])
 # CSS của Geoman có SVG chứa thẻ </style>: thoát để thẻ <style> của trang không bị đóng sớm (CSS hiểu "\/" là "/").
 css = css.replace("</style", "<\\/style")
 js = js.replace("</script", "<\\/script")

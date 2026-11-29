@@ -76,10 +76,10 @@ async function runOnnx(){
     }
     busy('Đang đổi thành polygon', 0.95); await tick();
     const made = polygonizeInto(cmap, W, H, 'ai', `[AI ${onnx.name}]`);
-    cur.prelabelMap = cmap;
+    cur.prelabelMap = cmap; luuPrelabel(cur);
     cur.prelabel = {model: onnx.name, luc: nowISO(), lop: [...new Set(onnx.map.filter(Boolean))].map(n => clsByNum(n)?.code)};
     cur.history.push({t: nowISO(), su_kien: 'ai_ve_san', model: onnx.name, so_vung: made});
-    busy(null); changed();
+    busy(null); changedByAI();
     toast(made ? `AI đã vẽ sẵn ${made} vùng. Rà lại từng vùng trước khi chốt.` : 'Model không tìm thấy vùng nào thuộc các lớp đã bật.', made ? 'ok' : 'warn', 6000);
   } catch (err) { busy(null); toast('Chạy model lỗi: ' + (err.message || err), 'bad', 8000); }
 }
@@ -169,7 +169,7 @@ async function runYolo(){
       register({fid, cls: c ? c.num : 0, geom: {type: 'Polygon', coordinates: o.polygon.map(closeRing)}, src: 'ai', note: `[YOLO ${model}] ${o.name} ${nf1.format(o.conf * 100)}%`}); n++;
     });
     if (before.length) pushUndo('YOLO', before);
-    cur.prelabel = {model, luc: nowISO()}; changed();
+    cur.prelabel = {model, luc: nowISO()}; changedByAI();
     toast(n ? `YOLO thêm ${n} vùng${unmatched ? `, ${unmatched} vùng có tên lớp không khớp bộ lớp nên để “chưa gán”` : ''}.` : 'YOLO không tìm thấy đối tượng nào.', n ? 'ok' : 'warn', 7000);
   } catch (err) { busy(null); toast('YOLO lỗi: ' + (err.message || err), 'bad', 8000); }
 }
@@ -193,7 +193,7 @@ async function runAiPrelabel(){
     if (before.length) pushUndo('AI vẽ sẵn', before);
     cur.prelabel = {model, sam: sam || null, luc: nowISO(), lop: [...new Set((j.objects || []).map(o => o.code))]};
     cur.history.push({t: nowISO(), su_kien: 'ai_ve_san', model, sam: sam || null, so_vung: n});
-    changed();
+    changedByAI();
     toast(n ? `AI vẽ sẵn ${n} vùng trong ${nf1.format(j.giay || 0)} giây${j.thiet_bi ? ` (${j.thiet_bi})` : ''}${sam ? `, SAM chỉnh mép ${j.sam_sua} mảnh` : ''}. Rà lại từng vùng.${skipped ? ` Bỏ ${skipped} vùng không khớp bộ lớp.` : ''}` : 'AI không tìm thấy vùng nào.', n ? 'ok' : 'warn', 9000);
   } catch (err) { busy(null); toast('AI vẽ sẵn lỗi: ' + (err.message || err), 'bad', 9000); }
 }

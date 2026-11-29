@@ -121,7 +121,8 @@ function runQC(img, recs){
       if (n > 20) Wn(`Ranh giới sân bay có ${n} nút, quy định tối đa 20 nút: chọn ranh giới rồi giữ chuột phải rê qua các nút thừa để xóa.`, r.fid);
     });
   }
-  if (img.geo && !img.geo.epsg) E('GeoTIFF không ghi hệ tọa độ nên không tạo được file .prj đúng hệ tọa độ ảnh.');
+  if (!img.geo) E('Ảnh chưa có tọa độ: Quy trình V2 dùng ảnh TIF có tọa độ. Mở file TIF có tọa độ, hoặc bấm Định vị ảnh trên bản đồ nền (tab Đối tượng).');
+  else if (img.geo && !img.geo.epsg) E('GeoTIFF không ghi hệ tọa độ nên không tạo được file .prj đúng hệ tọa độ ảnh.');
   else if (img.geo?.epsg && !prjFor(exportGeo(img).epsg)) E(`App chưa có định nghĩa ${nhanHe(img.geo.epsg)} nên gói xuất sẽ thiếu file .prj (Quy trình V2 mục 8.4). Báo người phụ trách để bổ sung hệ này.`);
   // Diện tích tối thiểu của lớp đặt theo ảnh dự án (file ghi 0,665 m/px): ảnh có tọa độ thật khác độ phân giải thì quy đổi để giữ đúng diện tích mặt đất
   const ts = realGeo(img.geo) ? geoThongSo(img.geo, img.w, img.h) : null, GSD_CHUAN = 0.665;
@@ -159,4 +160,19 @@ function runQC(img, recs){
     if (ia > 0.05 * Math.min(a.area, b.area)) Wn(`#${a.r.fid} ${a.c.code} và #${b.r.fid} ${b.c.code} cùng tầng chồng nhau ${nf0.format(ia / Math.min(a.area, b.area) * 100)}%.`, a.r.fid);
   }
   return {at: nowISO(), errors, warnings, ok: !errors.length};
+}
+
+/* Bản "đã khoét" của danh sách nhãn (không đổi dữ liệu gốc): vùng normal bớt đi phần nằm trong ranh giới sân bay; dùng khi xuất gói. */
+function capNormalRecs(recs){
+  if (cfg.ignore == null || !window.polygonClipping) return recs;
+  const zones = zoneRecs(recs).flatMap(r => polysOf(r.geom));
+  if (!zones.length) return recs;
+  const out = [];
+  for (const r of recs) {
+    if (r.cls !== cfg.ignore) { out.push(r); continue; }
+    let res; try { res = polygonClipping.difference(polysOf(r.geom), zones); } catch { out.push(r); continue; }
+    if (geomArea(r.geom) - res.reduce((a, p) => a + polyArea(p), 0) < 0.5) { out.push(r); continue; }
+    if (res.length) out.push({...r, geom: geomFromPolys(res)});
+  }
+  return out;
 }

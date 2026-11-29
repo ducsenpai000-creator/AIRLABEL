@@ -47,15 +47,10 @@ def copy_runtime(dst):
 
 
 def make_icon(path):
-    from PIL import Image, ImageDraw
-    big = Image.new("RGBA", (256, 256), (0, 0, 0, 0)); d = ImageDraw.Draw(big)
-    d.rounded_rectangle((8, 8, 248, 248), radius=48, fill=(13, 148, 136, 255))
-    d.line((48, 200, 208, 56), fill=(255, 255, 255, 255), width=22)                 # đường băng chéo
-    for t in (0.3, 0.5, 0.7):
-        x, y = 48 + 160 * t, 200 - 144 * t
-        d.line((x - 10, y - 10, x + 10, y + 10), fill=(13, 148, 136, 255), width=8)  # vạch sơn
-    d.polygon([(150, 196), (212, 196), (212, 150)], fill=(255, 196, 0, 255))        # góc nhãn
-    big.save(path, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+    """Biểu tượng app: app/airlabel_icon.png (hình vuông bo góc, nền trong suốt) -> .ico nhiều cỡ."""
+    from PIL import Image
+    im = Image.open(HERE / "airlabel_icon.png").convert("RGBA").resize((256, 256), Image.LANCZOS)
+    im.save(path, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
 
 
 CSC = Path(r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe")

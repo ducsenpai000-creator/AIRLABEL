@@ -188,7 +188,14 @@ async function overlayPng(img, recs, canvas, mask){
   }
   g.putImageData(id, 0, 0);
   g.lineWidth = Math.max(2, W / 500); g.setLineDash([12, 8]); g.strokeStyle = '#f97316';
-  zoneRecs(recs).forEach(r => polysOf(r.geom).forEach(p => { g.beginPath(); p[0].forEach(([x, y], k) => k ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.stroke(); }));
+  // Vòng chuẩn (cùng chiều, bắt đầu ở đỉnh nhỏ nhất) để nét đứt luôn trùng nhịp: cùng ranh giới thì cùng ảnh xem trước trên mọi máy.
+  const vongChuan = ring => {
+    let r = ring.slice(0, ring.length > 1 && ring[0][0] === ring.at(-1)[0] && ring[0][1] === ring.at(-1)[1] ? -1 : undefined);
+    if (ringArea(r) < 0) r = r.reverse();
+    const k = r.reduce((b, q, i) => q[0] < r[b][0] || (q[0] === r[b][0] && q[1] < r[b][1]) ? i : b, 0);
+    return r.slice(k).concat(r.slice(0, k));
+  };
+  zoneRecs(recs).forEach(r => polysOf(r.geom).forEach(p => { g.beginPath(); vongChuan(p[0]).forEach(([x, y], k) => k ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.stroke(); }));
   g.setLineDash([]);
   const present = cfg.classes.filter(k => mask.includes(k.num));
   if (present.length) {
@@ -208,6 +215,7 @@ async function overlayPng(img, recs, canvas, mask){
 /* ============================== Dự án QGIS (qgis/<ID>.qgz) ==============================
    Gọn hơn file PyQGIS tạo nhưng QGIS mở được: ảnh, nhãn tô màu theo CLASS_NAME, các lớp có đối tượng, ranh giới sân bay,
    mask và khung ảnh (tắt sẵn). Đường dẫn tương đối "../" tính từ thư mục qgis/ nên chép cả gói đi đâu cũng mở được. */
+const NGAY_CO_DINH = new Date(Date.UTC(2026, 0, 1));
 const xmlEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;'}[c]));
 function qgsSrs(epsg){
   if (!epsg) return '<spatialrefsys><wkt></wkt><authid></authid></spatialrefsys>';
@@ -246,12 +254,31 @@ async function qgzFor(id, epsg, present, hasZone){
     + `<properties><Paths><Absolute type="bool">false</Absolute></Paths>`
     + (epsg ? `<SpatialRefSys><ProjectionsEnabled type="int">1</ProjectionsEnabled></SpatialRefSys>` : '')   // thiếu cờ này QGIS bỏ qua projectCrs
     + `</properties></qgis>\n`;
-  const z = new JSZip(); z.file(`${id}.qgs`, qgs);
+  const z = new JSZip(); z.file(`${id}.qgs`, qgs, {date: NGAY_CO_DINH});   // ngày cố định: cùng nội dung thì cùng mã băm trên mọi máy
   return z.generateAsync({type: 'uint8array', compression: 'DEFLATE'});
+}
+
+/* Bản AI vẽ sẵn (mỗi pixel một mã lớp) lưu kèm ảnh trong kho, để gói xuất lúc nào cũng có meta/<ID>_prelabel.tif
+   (Quy trình V2, Hình 6) chứ không chỉ khi xuất ngay trong lần mở app có chạy AI. Nén zip cho nhẹ. */
+const preKey = id => id + '__prelabel';
+async function luuPrelabel(img){
+  if (!img.prelabelMap || !LIBS.zip) return;
+  try {
+    const z = new JSZip(); z.file('m', img.prelabelMap, {date: NGAY_CO_DINH});
+    await IDB.put('blob', preKey(img.id), await z.generateAsync({type: 'blob', mimeType: 'application/zip', compression: 'DEFLATE'}));
+  } catch {}
+}
+async function docPrelabel(img){
+  try {
+    const b = await IDB.get('blob', preKey(img.id)); if (!b || !LIBS.zip) return null;
+    const u = await (await JSZip.loadAsync(b)).file('m')?.async('uint8array');
+    return u && u.length === img.w * img.h ? u : null;
+  } catch { return null; }
 }
 
 /* ============================== Gói một ảnh theo Quy trình V2 (mục 8.1) ============================== */
 async function buildImagePackage(img, recs, canvas, who){
+  recs = capNormalRecs(recs);                          // vùng normal không chồng lên ranh giới sân bay
   const id = img.id, geo = exportGeo(img), prj = prjFor(geo.epsg);
   const G = gtOf(geo), T = p => gtApply(G, p);
   const tf = polys => polys.map(p => p.map(r => r.map(T)));
@@ -290,11 +317,17 @@ async function buildImagePackage(img, recs, canvas, who){
   const {mask, zone} = buildMasks(img, recs);
   files[`mask/${id}_mask.tif`] = writeGeoTiff({w: img.w, h: img.h, spp: 1, data: mask, geo, nodata: 0});
   if (zone) files[`mask/${id}_zone.tif`] = writeGeoTiff({w: img.w, h: img.h, spp: 1, data: zone, geo, nodata: 0});
-  if (img.prelabelMap) files[`meta/${id}_prelabel.tif`] = writeGeoTiff({w: img.w, h: img.h, spp: 1, data: img.prelabelMap, geo, nodata: 0});
   // 5) siêu dữ liệu và QC
   const qc = img.qc && !img.qc.cu ? img.qc : runQC(img, recs);
   const counts = {}; cls.forEach(r => { const c = clsByNum(r.cls); counts[c.code] = (counts[c.code] || 0) + 1; });
   const canon = JSON.stringify(classRecs(recs).concat(zoneRecs(recs)).map(r => [r.cls, r.geom.coordinates, r.xacminh || '']).sort((a, b) => a[0] - b[0] || JSON.stringify(a[1]).localeCompare(JSON.stringify(b[1]))));
+  // content_sha256 tính từ chính file nhãn trong gói (label.shp, label.dbf, SanBay) nên cùng nhãn thì cùng mã trên mọi máy,
+  // kể cả sau khi nhập gói sang máy khác. Bỏ 3 byte ngày ghi trong đầu file .dbf. Cách cũ (shaCu) chỉ để so với lần nộp trước 1.3.3.
+  const boNgay = b => { const c = b.slice(); c[1] = c[2] = c[3] = 0; return c; };
+  const phan = [files[`label/${id}_label.shp`], boNgay(files[`label/${id}_label.dbf`])];
+  if (files['layers/SanBay.shp']) phan.push(files['layers/SanBay.shp'], boNgay(files['layers/SanBay.dbf']));
+  phan.push(enc.encode('vung=' + (cfg.zone ? img.zone || '' : '')));
+  const gop = new Uint8Array(phan.reduce((s, b) => s + b.length, 0)); phan.reduce((o, b) => (gop.set(b, o), o + b.length), 0);
   const meta = {id_image: id, file_goc: img.name, trang_thai: img.status, nguoi_gan: who.nv || null, lo: who.lo || null,
     vung: cfg.zone ? img.zone : null, bo_lop: cfg.preset, kich_thuoc: [img.w, img.h],
     he_toa_do: geo.epsg ? (laMaEpsg(geo.epsg) ? `EPSG:${geo.epsg}` : `Tự định nghĩa: ${crsDef(geo.epsg)?.name || ''}`) : null,
@@ -303,15 +336,21 @@ async function buildImagePackage(img, recs, canvas, who){
     dinh_vi: img.geo?.src === 'georef' ? {he: `EPSG:${img.geo.epsg}`, kieu: img.geo.kieu, so_diem: img.geo.gcp.length, rmse_m: img.geo.rmse_m, diem: img.geo.gcp} : null,
     doi_he_toa_do: geo.src === 'reproj' ? {tu: `EPSG:${geo.from}`, sang: `EPSG:${geo.epsg}`, sai_so_toi_da_m: Math.round(geo.maxErrM * 1000) / 1000} : null,
     phut_gan: img.minutes, so_doi_tuong: counts, lop_da_ra: [...new Set([...img.reviewed, ...cls.map(r => r.cls)])].sort((a, b) => a - b),
-    ai_ve_san: img.prelabel || null, content_sha256: await sha256Hex(enc.encode(canon)),
+    ai_ve_san: img.prelabel || null, content_sha256: await sha256Hex(gop),
     tao_luc: img.created, chot_luc: img.finalized, lich_su: img.history, cong_cu: `AirLabel ${APP_VERSION}`, phien_ban_cong_cu: APP_VERSION};
   files[`meta/${id}.json`] = enc.encode(JSON.stringify(meta, null, 2));
-  files[`meta/${id}_qc.json`] = enc.encode(JSON.stringify({id_image: id, kiem_luc: qc.at, loi: qc.errors.map(e => e.m), canh_bao: qc.warnings.map(e => e.m)}, null, 2));
+  // Số đối tượng trong QC của app (#fid) đổi sang cột ID của label/<ID>_label.shp (ranh giới: id trong layers/SanBay) để KD1 tra được trong QGIS
+  // và để máy nào xuất cũng ra cùng nội dung.
+  const idOf = new Map(rows.map(({r}, i) => [r.fid, i + 1])), sbOf = new Map(zoneRecs(recs).map((r, i) => [r.fid, i + 1]));
+  const doiSo = m => m.replace(/#(\d+)/g, (s, n) => idOf.has(+n) ? `ID ${idOf.get(+n)}` : sbOf.has(+n) ? `SanBay id ${sbOf.get(+n)}` : s);
+  const xep = list => list.map(e => ({m: doiSo(e.m), k: idOf.get(e.fid) ?? (sbOf.has(e.fid) ? 0 : -1)})).sort((a, b) => a.k - b.k || a.m.localeCompare(b.m)).map(e => e.m);
+  files[`meta/${id}_qc.json`] = enc.encode(JSON.stringify({id_image: id, kiem_luc: qc.at, loi: xep(qc.errors), canh_bao: xep(qc.warnings),
+    ghi_chu: `Số sau "ID" là cột ID trong label/${id}_label.shp`}, null, 2));
   // 6) ảnh xem trước
   files[`preview/${id}_overlay.png`] = await overlayPng(img, recs, canvas, mask);
   // 7) dự án QGIS mở sẵn ảnh và các lớp (Hình 8, thư mục qgis/)
   files[`qgis/${id}.qgz`] = await qgzFor(id, geo.epsg, new Set(cls.map(r => clsByNum(r.cls).code)), cfg.zone && zoneRecs(recs).length > 0);
-  return {files, qc, meta};
+  return {files, qc, meta, shaCu: await sha256Hex(enc.encode(canon))};
 }
 async function manifestFor(files){
   const list = [];
@@ -320,35 +359,6 @@ async function manifestFor(files){
     list.push({path: p, size: bytes.length, sha256: await sha256Hex(bytes)});
   }
   return enc.encode(JSON.stringify({tao_luc: nowISO(), so_file: list.length, files: list}, null, 2));
-}
-
-/* ============================== COCO và YOLO ============================== */
-function cocoAdd(coco, img, recs, imgIndex){
-  coco.images.push({id: imgIndex, file_name: `images/${img.id}.png`, width: img.w, height: img.h});
-  classRecs(recs).forEach(r => {
-    const c = clsByNum(r.cls); if (!c) return;
-    polysOf(r.geom).forEach(p => {
-      const ring = closeRing(p[0]).slice(0, -1);
-      const [x0, y0, x1, y1] = geomBBox({type: 'Polygon', coordinates: p});
-      const ann = {id: coco.annotations.length + 1, image_id: imgIndex, category_id: c.num, iscrowd: 0,
-        segmentation: [ring.flat().map(v => Math.round(v * 100) / 100)], bbox: [x0, y0, x1 - x0, y1 - y0].map(v => Math.round(v * 100) / 100),
-        area: Math.round(polyArea(p) * 100) / 100, attributes: {xacminh: r.xacminh || '', so_lo: p.length - 1}};
-      if (c.geom === 'bbox') { const m = minAreaRect(p[0]); if (m) ann.attributes.rotated_box = m.corners; }
-      coco.annotations.push(ann);
-    });
-  });
-}
-function yoloLines(img, recs){
-  const seg = [], obb = [], nx = v => Math.min(1, Math.max(0, v / img.w)).toFixed(6), ny = v => Math.min(1, Math.max(0, v / img.h)).toFixed(6);
-  classRecs(recs).forEach(r => {
-    const c = clsByNum(r.cls); if (!c) return;
-    polysOf(r.geom).forEach(p => {
-      const ring = closeRing(p[0]).slice(0, -1);
-      seg.push([c.num - 1, ...ring.flatMap(([x, y]) => [nx(x), ny(y)])].join(' '));
-      if (c.geom === 'bbox') { const m = minAreaRect(p[0]); if (m) obb.push([c.num - 1, ...m.corners.flatMap(([x, y]) => [nx(x), ny(y)])].join(' ')); }
-    });
-  });
-  return {seg: seg.join('\n'), obb: obb.join('\n')};
 }
 
 /* ============================== Lưu file cho người dùng ============================== */
@@ -374,60 +384,72 @@ async function pixelsOf(img){
   if (!img.blob) throw new Error(`Không còn ảnh gốc của ${img.id} trong trình duyệt, hãy thêm lại ảnh.`);
   return (await decodeImage(img.blob, img.name)).canvas;
 }
+/* Gói V2 và gói nộp phải giống nhau trên mọi máy: so cấu hình lớp đang dùng với chuẩn Quy trình V2 (PRESETS.v2).
+   Trả về {chan: [...] những điểm làm sai cấu trúc gói/mask/QC, luu_y: [...] chỉ khác màu hoặc tên hiển thị}. */
+function lechChuanV2(){
+  const P = PRESETS.v2, chan = [], luu_y = [];
+  if (!cfg.zone) chan.push('đang tắt ranh giới sân bay (gói sẽ thiếu SanBay và mask vùng)');
+  if (cfg.ignore !== P.ignore || nenNum() !== P.nen) chan.push(`mã Ignore/VungNen là ${cfg.ignore}/${nenNum()}, chuẩn là ${P.ignore}/${P.nen}`);
+  const k = c => [c.num, c.code, c.geom, c.ev, c.tier, c.ord, !!c.air, c.min].join('|');
+  const mine = new Map(cfg.classes.map(c => [c.num, c])), std = new Set(P.classes.map(c => c.num));
+  P.classes.forEach(c => {
+    const m = mine.get(c.num);
+    if (!m) chan.push(`thiếu lớp ${c.num} ${c.code}`);
+    else if (k(m) !== k(c)) chan.push(m.code !== c.code ? `lớp ${c.num} đổi mã ${c.code} → ${m.code}` : `lớp ${c.num} ${c.code} đổi thuộc tính (hình học, bằng chứng, tầng vẽ hoặc diện tích tối thiểu)`);
+    else if (m.color.toLowerCase() !== c.color.toLowerCase() || m.name !== c.name) luu_y.push(`${c.num} ${c.code}`);
+  });
+  cfg.classes.forEach(c => { if (!std.has(c.num)) chan.push(`thêm lớp ${c.num} ${c.code}`); });
+  return {chan, luu_y};
+}
+/* Xuất: chỉ một dạng duy nhất, gói nộp kiểm duyệt theo Quy trình V2 mục 8.3 (Hình 8, Bảng 14):
+   1_NopBai/<mã người gán>/<lô>/<mã ảnh>/ gồm manifest.json, image/, layers/, label/, mask/, meta/, preview/, qgis/. Chỉ ảnh đã chốt. */
 async function doExport(){
   if (!LIBS.zip) { toast('Thiếu thư viện nén zip (cần Internet khi mở trang).', 'bad'); return; }
-  const f = {v2: $('#fmtV2').checked, submit: $('#fmtSubmit').checked, coco: $('#fmtCoco').checked, yolo: $('#fmtYolo').checked};
-  if (!Object.values(f).some(Boolean)) { toast('Chọn ít nhất một định dạng đầu ra.', 'warn'); return; }
   const nv = $('#outNV').value.trim(), lo = $('#outLo').value.trim(), scope = $('#outScope').value;
-  if (f.submit && (!/^[A-Za-z0-9_]+$/.test(nv) || !/^[A-Za-z0-9_]+$/.test(lo))) { toast('Gói nộp cần mã người gán và lô, không dấu, ví dụ NV01 và B01.', 'warn'); $('#outNV').focus(); return; }
+  if (!/^[A-Za-z0-9]+$/.test(nv)) { toast('Mã người gán: chữ và số, không dấu, không khoảng trắng, ví dụ NV01.', 'warn'); $('#outNV').focus(); return; }
+  if (!/^[A-Za-z]{1,3}\d{2,3}(_v\d{2})?$/.test(lo)) { toast('Lô theo dạng B01, B02; nộp lại sau khi sửa dùng B01_v02 (Quy trình V2 mục 8.4).', 'warn'); $('#outLo').focus(); return; }
+  const lech = lechChuanV2();
+  if (lech.chan.length) {
+    const el = $('#outLog'); el.hidden = false;
+    el.textContent = 'Không xuất gói nộp: bộ lớp trên máy này khác chuẩn Quy trình V2, gói sẽ không giống máy khác.\n- ' + lech.chan.join('\n- ')
+      + '\nCách sửa: Danh mục lớp → chọn bộ "Sân bay V2 – 26 đối tượng" (trả cả bộ lớp và ranh giới sân bay về chuẩn), hoặc Cài đặt → bật "Dùng ranh giới sân bay và cột ZONE" nếu chỉ tắt mục đó. Rồi xuất lại.';
+    toast('Bộ lớp khác chuẩn Quy trình V2 nên không xuất gói nộp. Xem chi tiết ở khung kết quả.', 'bad', 9000); return;
+  }
   snapshotCur(); if (cur) await saveCurrent();
-  let list = [...images.values()];
-  if (scope === 'cur') list = cur ? [cur] : [];
-  if (scope === 'final') list = list.filter(i => i.status === 'Cho_KD1');
-  if (!list.length) { toast(scope === 'final' ? 'Chưa có ảnh nào đã chốt.' : 'Chưa có ảnh để xuất.', 'warn'); return; }
+  let list = [...images.values()].filter(i => i.status === 'Cho_KD1');
+  if (scope === 'cur') list = cur && cur.status === 'Cho_KD1' ? [cur] : [];
+  if (!list.length) { toast(scope === 'cur' ? 'Ảnh đang mở chưa chốt. Chốt ảnh (tab Chốt ảnh) rồi mới nộp được.' : 'Chưa có ảnh nào đã chốt để nộp.', 'warn'); return; }
   const zip = new JSZip(), log = [], who = {nv, lo};
-  const coco = {info: {description: 'AirLabel', date_created: nowISO()}, images: [], annotations: [],
-    categories: cfg.classes.map(c => ({id: c.num, name: c.code, supercategory: c.group}))};
+  if (lech.luu_y.length) log.push(`Lưu ý: màu hoặc tên hiển thị của ${lech.luu_y.length} lớp khác chuẩn V2 (${lech.luu_y.slice(0, 4).join(', ')}${lech.luu_y.length > 4 ? '…' : ''}): dữ liệu nhãn và mask vẫn đúng chuẩn, chỉ ảnh xem trước và màu trong QGIS khác.`);
+  if (+prefs.outCrs) log.push(`Lưu ý: đang bật đổi hệ tọa độ khi xuất sang EPSG:${prefs.outCrs} (Cài đặt). Mọi người trong nhóm cần cùng cài đặt này thì gói mới giống nhau.`);
+  let nop = 0;
   try {
     for (let k = 0; k < list.length; k++) {
       const img = list[k];
       busy(`Đang đóng gói ${img.id}`, k / list.length, `${k + 1}/${list.length}`); await tick();
       const recs = img.feats || [];
       const canvas = await pixelsOf(img);
-      if (f.v2 || f.submit) {
-        if (f.submit && img.status !== 'Cho_KD1') log.push(`${img.id}: chưa chốt nên không có trong gói nộp.`);
-        const pkg = await buildImagePackage(img, recs, canvas, who);
-        if (f.v2) Object.entries(pkg.files).forEach(([p, d]) => zip.file(`${img.id}/${p}`, d));
-        // Quy tắc 10: đã nộp ở lô này mà nội dung nhãn đổi thì phải nộp bằng nhãn lô mới
-        const sha = pkg.meta.content_sha256, prevSub = (img.nop || []).find(s => s.lo === lo);
-        if (f.submit && img.status === 'Cho_KD1' && prevSub && prevSub.sha !== sha) {
-          log.push(`${img.id}: đã nộp ở lô ${lo} và nhãn đã sửa sau đó, cần nộp với nhãn lô mới (ví dụ ${lo.replace(/_v\d+$/, '')}_v02).`);
-        } else if (f.submit && img.status === 'Cho_KD1') {
-          const base = `1_NopBai/${nv}/${lo}/${img.id}/`;
-          Object.entries(pkg.files).forEach(([p, d]) => zip.file(base + p, d));
-          zip.file(base + 'manifest.json', await manifestFor(pkg.files));
-          if (!prevSub) { (img.nop ||= []).push({lo, nv, sha, t: nowISO()}); img.history.push({t: nowISO(), su_kien: 'nop', lo, nguoi_gan: nv}); persistState(img); }
-        }
-        log.push(`${img.id}: ${classRecs(recs).length} đối tượng, QC ${pkg.qc.errors.length} lỗi, ${pkg.qc.warnings.length} cảnh báo.`);
+      const pkg = await buildImagePackage(img, recs, canvas, who);
+      // Quy tắc 10: đã nộp ở lô này mà nội dung nhãn đổi thì phải nộp bằng nhãn lô mới
+      const sha = pkg.meta.content_sha256, prevSub = (img.nop || []).find(s => s.lo === lo);
+      if (prevSub && prevSub.sha === pkg.shaCu) prevSub.sha = sha;            // lần nộp ghi bằng mã cũ (trước 1.3.3): đổi sang mã mới
+      if (prevSub && prevSub.sha !== sha) {
+        log.push(`${img.id}: đã nộp ở lô ${lo} và nhãn đã sửa sau đó, cần nộp với nhãn lô mới (ví dụ ${lo.replace(/_v\d+$/, '')}_v02).`);
+        continue;
       }
-      if (f.coco || f.yolo) {
-        const png = await canvasBlob(canvas);
-        if (f.coco) { zip.file(`coco/images/${img.id}.png`, png); cocoAdd(coco, img, recs, k + 1); }
-        if (f.yolo) {
-          const y = yoloLines(img, recs);
-          zip.file(`yolo/images/${img.id}.png`, png); zip.file(`yolo/labels/${img.id}.txt`, y.seg);
-          if (y.obb) zip.file(`yolo/labels_obb/${img.id}.txt`, y.obb);
-        }
-      }
+      const base = `1_NopBai/${nv}/${lo}/${img.id}/`;
+      Object.entries(pkg.files).forEach(([p, d]) => zip.file(base + p, d, {date: NGAY_CO_DINH}));
+      zip.file(base + 'manifest.json', await manifestFor(pkg.files), {date: NGAY_CO_DINH});
+      if (!prevSub) { (img.nop ||= []).push({lo, nv, sha, t: nowISO()}); img.history.push({t: nowISO(), su_kien: 'nop', lo, nguoi_gan: nv}); persistState(img); }
+      nop++;
+      log.push(`${img.id}: ${classRecs(recs).length} đối tượng, QC ${pkg.qc.errors.length} lỗi, ${pkg.qc.warnings.length} cảnh báo.`);
     }
-    if (f.coco) zip.file('coco/annotations.json', JSON.stringify(coco));
-    if (f.yolo) zip.file('yolo/data.yaml', `# AirLabel: chỉ số lớp = số lớp - 1\npath: .\ntrain: images\nval: images\nnames:\n${cfg.classes.map(c => `  ${c.num - 1}: ${c.code}`).join('\n')}\n`);
-    if (f.v2 || f.submit) zip.file('classes.csv', classesCsv());
+    if (!nop) { busy(null); log.push('Không có ảnh nào để đóng gói.'); const el0 = $('#outLog'); el0.hidden = false; el0.textContent = log.join('\n'); toast('Không có ảnh nào nộp được. Xem khung kết quả.', 'warn', 7000); return; }
     const blob = await zip.generateAsync({type: 'blob', compression: 'DEFLATE', compressionOptions: {level: 6}},
       m => busy('Đang nén', m.percent / 100, m.currentFile || ''));
     busy(null);
     const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '').replace(/^(\d{8})/, '$1_');
-    const name = `AirLabel_${f.submit ? `${nv}_${lo}` : scope === 'cur' ? list[0].id : list.length + 'anh'}_${stamp}.zip`;
+    const name = `AirLabel_NopBai_${nv}_${lo}_${stamp}.zip`;
     if (server && $('#outDest').value === 'server') {
       const r = await fetch('/api/al/luu?ten=' + encodeURIComponent(name), {method: 'POST', headers: {'X-Ban-Gan-Nhan': '1'}, body: blob});
       const j = await r.json().catch(() => ({}));
@@ -446,8 +468,4 @@ async function doExport(){
     toast('Xuất không thành công: ' + (err.message || err), 'bad', 8000);
   }
   const el = $('#outLog'); el.hidden = false; el.textContent = log.join('\n');
-}
-function classesCsv(){
-  return '﻿STT,MA_LOP,TEN,NHOM,HINH_HOC,BANG_CHUNG,TANG\n' + cfg.classes.map(c => [c.num, c.code, `"${c.name}"`, c.group, c.geom, c.ev, TIER_NAME[c.tier] || c.tier].join(',')).join('\n')
-    + `\n${nenNum()},VungNen,"Vùng nền (tự tính)",Đặc biệt,polygon,khong,Nền\n`;
 }
