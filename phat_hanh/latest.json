@@ -1,23 +1,10 @@
 {
- "phien_ban": "1.3.5",
+ "phien_ban": "1.3.6",
  "ghi_chu": [
-  "Shift + bấm chọn từ 2 vùng trở lên thì app tự chuyển sang tab Đối tượng (có nút Gộp, Tách, Xóa).",
-  "Bấm chọn một vùng (hoặc vừa vẽ xong), mỗi vùng cùng lớp chạm hoặc đè lên nó hiện nút Gộp ngay chỗ nối; bấm là gộp, không cần sang tab Đối tượng.",
-  "Cột ảnh bên trái hiện rõ trạng thái: \"AI gán\" khi ảnh chỉ có vùng AI vẽ sẵn mà người chưa sửa gì, \"Đang gán\" khi người đã vẽ hoặc sửa, \"Đã chốt\" sau khi chốt.",
-  "Giữ chuột rê qua chữ trong app (tên lớp, mô tả, nút) không còn bị bôi xanh; ô nhập (XACMINH, ghi chú…) vẫn chọn và sao chép chữ được.",
-  "Biểu tượng app mới (đường băng, máy bay và vòng quỹ đạo trên nền xanh đêm).",
-  "Xuất chỉ còn một dạng: gói nộp theo Quy trình V2 mục 8.3 (1_NopBai/<người gán>/<lô>/<mã ảnh>/ kèm manifest.json). Bỏ gói ảnh cũ, COCO, YOLO và classes.csv. Chỉ ảnh đã chốt mới nộp được.",
-  "Chỉ nhận ảnh TIF có tọa độ (và gói nộp V2 để sửa lại). Bỏ PNG, JPG, WEBP và gói của quy trình cũ; ảnh chưa có tọa độ không chốt được.",
-  "Tab Model gọn lại: bỏ các đoạn chữ dài, thêm khối Thông tin ảnh với bản đồ thế giới ghim vị trí ảnh, quốc gia, sân bay gần nhất, múi UTM, cỡ ảnh, độ phân giải (tra cứu ngay trên máy từ dữ liệu OurAirports và Natural Earth, không gọi mạng).",
-  "Ảnh có tọa độ giả theo quy ước nhóm (UTM 48N, 1000 m) được nhận biết và không dùng làm vị trí thật; gán nhãn viên tìm và chọn sân bay thật theo tên hoặc mã, lựa chọn được lưu cùng ảnh.",
-  "Lớp 27 đổi tên thành normal (trước đây Ignore / Vùng bỏ qua; gói cũ có tên Ignore hoặc VungChuaXacDinh vẫn nhập được). Vùng normal không được chồng lên ranh giới sân bay: có ranh giới trong ảnh thì vùng normal tự khoét phần nằm trong ranh giới (khi vẽ, sửa, vẽ hoặc đổi ranh giới, và khi xuất gói); nằm trọn trong ranh giới thì bỏ.",
-  "Bấm chọn một nhãn thì hiện tọa độ tâm nhãn (vĩ độ, kinh độ, X Y theo hệ của ảnh, pixel, cỡ khung bao) trong panel Đối tượng và ngay trên bản đồ, có nút sao chép. Ảnh có tọa độ giả chỉ hiện X Y, không hiện vĩ kinh độ.",
-  "Lớp xếp theo 4 tầng vẽ của Quy trình V2 (lớp phủ, bề mặt, công trình, đối tượng) kèm số thứ tự vẽ draw_order theo Hình 1; mask lấy đúng thứ tự này khi hai nhãn chồng nhau. Có thể đổi về xếp theo nhóm A/B/C.",
-  "Khóa ranh giới sân bay (mặc định khóa): ranh giới vẫn hiện làm mốc nhưng không chắn khi chọn hoặc vẽ nhãn khác; nằm dưới cùng. Công cụ vẽ ranh giới chỉ vẽ một ranh giới rồi tự thoát và khóa, không còn bắt vẽ liên tục. Mở khóa ở bảng Lớp hiển thị để sửa ranh giới.",
-  "Nút khóa ranh giới sân bay ngay trên thanh công cụ (phím Z): bấm để mở khóa, ranh giới được chọn sẵn và hiện nút để kéo chỉnh, bấm lại để khóa."
+  "Sửa lỗi cập nhật tự động và tải model AI: kho GitHub đã công khai nên bộ cài không còn nhúng mã đăng nhập (mã cũ đã bị GitHub thu hồi). Máy đang dùng bản 1.3.1 hoặc 1.3.5 cần cài lại một lần bằng bộ cài mới, từ bản này trở đi tự cập nhật bình thường."
  ],
- "tep": "phat_hanh/AirLabel_app_1.3.5.zip",
- "sha256": "31ac066dc38474e05fb88517e8e8fc40375cff5e07e44c9d47947890f2ece865",
- "kich_thuoc": 9829077,
- "bo_cai": "phat_hanh/AirLabel_CaiDat_1.3.5.exe"
+ "tep": "phat_hanh/AirLabel_app_1.3.6.zip",
+ "sha256": "0ce1b77b42b7510e6fd32983023dcb50164b4a4aadcf8bf7be1d3b995ad4d2fb",
+ "kich_thuoc": 9829148,
+ "bo_cai": "phat_hanh/AirLabel_CaiDat_1.3.6.exe"
 }

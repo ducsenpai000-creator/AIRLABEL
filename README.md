@@ -3,7 +3,7 @@
 Công cụ gán nhãn ảnh vệ tinh sân bay theo Quy trình V2, chạy trên Windows. Mọi xử lý (kể cả AI vẽ sẵn) chạy trên máy bạn, ảnh không rời khỏi máy.
 
 ## Cài đặt
-1. Tải **`phat_hanh/AirLabel_CaiDat_1.3.5.exe`** (khoảng 19 MB) và bấm đúp. Windows có thể hiện SmartScreen: bấm "More info" rồi "Run anyway".
+1. Tải **`phat_hanh/AirLabel_CaiDat_1.3.6.exe`** (khoảng 19 MB) và bấm đúp. Windows có thể hiện SmartScreen: bấm "More info" rồi "Run anyway".
 2. Bấm "Cài đặt". Lối tắt AirLabel xuất hiện trên Desktop và Start Menu; gỡ trong Settings > Apps.
 3. Lần mở đầu app tự tải model AI (khoảng 270 MB), cần có Internet.
 
