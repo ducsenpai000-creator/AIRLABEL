@@ -1,10 +1,14 @@
 {
- "phien_ban": "1.3.6",
+ "phien_ban": "1.3.7",
  "ghi_chu": [
-  "Sửa lỗi cập nhật tự động và tải model AI: kho GitHub đã công khai nên bộ cài không còn nhúng mã đăng nhập (mã cũ đã bị GitHub thu hồi). Máy đang dùng bản 1.3.1 hoặc 1.3.5 cần cài lại một lần bằng bộ cài mới, từ bản này trở đi tự cập nhật bình thường."
+  "Khóa từng nhãn: bấm chọn một nhãn thì giữa phía trên bản đồ hiện tên nhãn và nút khóa. Nhãn đã khóa không bị sửa nút, xóa, gộp, tách, khoét lỗ, đổi lớp, không bị AI vẽ sẵn thay thế. Chọn nhiều nhãn có nút Khóa tất cả.",
+  "Tầng riêng cho ranh giới sân bay trong tab Lớp (dưới cùng, không vào mask lớp): số lượng, nút khóa, nút ẩn hiện, bấm để phóng tới hoặc vẽ ranh giới.",
+  "Mở được ảnh GeoTIFF rất lớn (đã thử tới 200 triệu pixel): đọc theo dải, vẽ theo ô, zoom mượt; ảnh quá lớn được báo rõ thay vì làm treo app.",
+  "Bỏ phần nạp model ONNX bằng tay trong trình duyệt khỏi tab Model; AI vẽ sẵn có sẵn trong app không đổi.",
+  "Biểu tượng ổ khóa dùng nét đơn giản, không tô màu."
  ],
- "tep": "phat_hanh/AirLabel_app_1.3.6.zip",
- "sha256": "0ce1b77b42b7510e6fd32983023dcb50164b4a4aadcf8bf7be1d3b995ad4d2fb",
- "kich_thuoc": 9829148,
- "bo_cai": "phat_hanh/AirLabel_CaiDat_1.3.6.exe"
+ "tep": "phat_hanh/AirLabel_app_1.3.7.zip",
+ "sha256": "8c3aa56c674add5e5853973099fa6d8feb0faf7fcbdc03d325ae60f3da42e3f1",
+ "kich_thuoc": 9832649,
+ "bo_cai": "phat_hanh/AirLabel_CaiDat_1.3.7.exe"
 }
