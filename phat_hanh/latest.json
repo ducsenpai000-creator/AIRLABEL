@@ -1,11 +1,11 @@
 {
- "phien_ban": "1.6.1",
+ "phien_ban": "1.6.2",
  "ghi_chu": [
-  "Nút Thư mục tự nhận cả thư mục đã xuất (1_NopBai); bỏ nút Ảnh đã xuất riêng.",
-  "Sửa lỗi nhãn tọa độ nhỏ của ảnh trước còn nằm lại trên bản đồ khi đổi ảnh, thêm ảnh hoặc xóa ảnh."
+  "Danh sách ảnh luôn xếp theo mã ảnh (chữ cái, số theo giá trị: B_2 trước B_10), kể cả ảnh vừa thêm, nhập lại hoặc khôi phục sau khi xóa.",
+  "macOS: sửa lỗi tắt app xong Dock quay mãi, phải buộc thoát. Cần cài lại bằng file .dmg mới một lần để có phần sửa này."
  ],
- "tep": "phat_hanh/AirLabel_app_1.6.1.zip",
- "sha256": "3773f19157847c55ce474d2e5a4d8b75e55187703fed06de8e733e48b106381c",
- "kich_thuoc": 9487443,
+ "tep": "phat_hanh/AirLabel_app_1.6.2.zip",
+ "sha256": "3209c5512da615844c250c362443e03413dccbc027c19d16daad2d8a268c07f6",
+ "kich_thuoc": 9487565,
  "bo_cai": "phat_hanh/AirLabel_CaiDat_1.6.exe"
 }

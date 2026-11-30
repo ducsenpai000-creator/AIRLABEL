@@ -107,11 +107,21 @@ def doi_kq(w, giay=8.0):
     return None
 
 
-def khi_dong():
-    """Trả về True để đóng. Lưu ảnh đang gán trước khi thoát (cùng cách với cửa sổ Windows)."""
+def thoat_han():
+    """Thoát hẳn tiến trình. Máy chủ và các luồng nền của app không được giữ tiến trình lại (nếu không, Dock quay mãi và phải buộc thoát)."""
+    log("thoat")
+    try:
+        sys.stdout.flush(); sys.stderr.flush()
+    except Exception:
+        pass
+    os._exit(0)
+
+
+def dong_an_toan():
+    """Chạy ở luồng riêng: lưu ảnh đang gán rồi mới đóng cửa sổ. Không được làm việc này ngay trong sự kiện closing: sự kiện chạy khi luồng giao diện
+    của macOS đang bị giữ lại, còn evaluate_js lại cần chính luồng đó nên hai bên chờ nhau mãi (cửa sổ treo, phải buộc thoát)."""
     w = TRANG["w"]
-    if CHO_DONG["xong"] or w is None:
-        return True
+    threading.Timer(60.0, thoat_han).start()                      # chốt chặn: dù lỗi gì, tối đa 60 giây là thoát
     try:
         w.evaluate_js("window.__alDongBd && window.__alDongBd()")
         kq = doi_kq(w)
@@ -121,7 +131,22 @@ def khi_dong():
     except Exception as e:
         log("loi khi dong:", repr(e))
     CHO_DONG["xong"] = True
-    return True
+    try:
+        w.destroy()
+    except Exception as e:
+        log("loi destroy:", repr(e))
+    threading.Timer(3.0, thoat_han).start()                       # nếu webview.start chưa trả về thì vẫn thoát
+
+
+def khi_dong():
+    """Sự kiện closing: hủy lần đóng này (trả về False), lưu ở luồng riêng rồi tự đóng lại bằng destroy()."""
+    w = TRANG["w"]
+    if CHO_DONG["xong"] or w is None:
+        return True
+    if not CHO_DONG.get("dang"):
+        CHO_DONG["dang"] = True
+        threading.Thread(target=dong_an_toan, daemon=True).start()
+    return False
 
 
 def main():
@@ -148,6 +173,7 @@ def main():
     TRANG["w"] = w
     w.events.closing += khi_dong
     webview.start(debug=bool(os.environ.get("AIRLABEL_DEBUG")), private_mode=False, storage_path=str(DATA / "webview"))
+    thoat_han()                                                   # cửa sổ đã đóng: thoát hẳn, không đợi các luồng nền của máy chủ
 
 
 if __name__ == "__main__":
