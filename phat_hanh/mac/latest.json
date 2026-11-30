@@ -1,11 +1,11 @@
 {
- "phien_ban": "1.6.2",
+ "phien_ban": "1.6.3",
  "ghi_chu": [
-  "Danh sách ảnh luôn xếp theo mã ảnh (chữ cái, số theo giá trị: B_2 trước B_10), kể cả ảnh vừa thêm, nhập lại hoặc khôi phục sau khi xóa.",
-  "macOS: sửa lỗi tắt app xong Dock quay mãi, phải buộc thoát. Cần cài lại bằng file .dmg mới một lần để có phần sửa này."
+  "Vùng normal được định nghĩa lại là vùng chưa xác định: nằm được trong ranh giới sân bay và chồng lên nhãn khác, không còn tự khoét lỗ. Trong mask normal vẽ sau cùng, huấn luyện bỏ qua pixel normal.",
+  "AI vẽ sẵn (model có sẵn, U-Net, YOLO) chỉ gán nhãn bên trong ranh giới sân bay; vùng ngoài ranh giới coi như đã xác nhận và không gán nhãn. Chọn Toàn ngoài thì AI không gán gì."
  ],
- "tep": "phat_hanh/mac/AirLabel_app_mac_1.6.2.zip",
- "sha256": "26a3ed410ce2163aaaf0852a36a7fdec1bc619f85930d17270a1434be06cb8df",
- "kich_thuoc": 9484009,
+ "tep": "phat_hanh/mac/AirLabel_app_mac_1.6.3.zip",
+ "sha256": "b90f42ad2e1ff9948ead5e9de4d7970cca8c01cd8dc55d0c2c214d318639759f",
+ "kich_thuoc": 9484941,
  "bo_cai": "https://github.com/ducsenpai000-creator/AIRLABEL/releases/tag/mac"
 }
