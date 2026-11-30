@@ -17,7 +17,7 @@ jobs:
       matrix:
         include:
           - ten: AppleSilicon
-            os: macos-14
+            os: macos-15
           - ten: Intel
             os: macos-15-intel
     runs-on: ${{ matrix.os }}
@@ -27,7 +27,16 @@ jobs:
         with:
           python-version: "3.12"
       - name: Dựng .app và .dmg
-        run: ./mac/build_app.sh
+        run: |
+          set +e
+          ./mac/build_app.sh > build.log 2>&1
+          code=$?
+          if [ $code -ne 0 ]; then
+            msg=$(tail -n 40 build.log | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Log dung (40 dong cuoi)::$msg"
+          fi
+          tail -n 5 build.log
+          exit $code
       - name: Đưa lên Releases (thẻ mac)
         env:
           GH_TOKEN: ${{ github.token }}
