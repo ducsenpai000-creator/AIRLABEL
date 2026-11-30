@@ -4,7 +4,7 @@ Công cụ gán nhãn ảnh vệ tinh sân bay theo Quy trình V2. Mọi xử l�
 
 | | Windows | macOS |
 |---|---|---|
-| Tải về | [AirLabel_CaiDat_1.6.exe](https://github.com/ducsenpai000-creator/AIRLABEL/raw/main/phat_hanh/AirLabel_CaiDat_1.6.exe) | Mac chip Apple (M1 trở lên): [AirLabel_Mac_AppleSilicon.dmg](https://github.com/ducsenpai000-creator/AIRLABEL/releases/download/mac/AirLabel_Mac_AppleSilicon.dmg)<br>Mac Intel: [AirLabel_Mac_Intel.dmg](https://github.com/ducsenpai000-creator/AIRLABEL/releases/download/mac/AirLabel_Mac_Intel.dmg) |
+| Tải về | [AirLabel_CaiDat_1.6.exe](https://github.com/ducsenpai000-creator/AIRLABEL/raw/main/phat_hanh/AirLabel_CaiDat_1.6.exe) | Mac chip Apple (M1 trở lên): [AirLabel_Mac_AppleSilicon.dmg](https://github.com/ducsenpai000-creator/AIRLABEL/releases/download/mac/AirLabel_Mac_AppleSilicon.dmg)<br>Mac Intel: [AirLabel_Mac_Intel.dmg](https://github.com/ducsenpai000-creator/AIRLABEL/releases/download/mac/AirLabel_Mac_Intel.dmg)<br>Bản gộp thử nghiệm cho cả hai loại Mac: [AirLabel_Mac_Universal.dmg](https://github.com/ducsenpai000-creator/AIRLABEL/releases/download/mac/AirLabel_Mac_Universal.dmg) |
 | Dạng app | Bộ cài, cửa sổ AirLabel riêng | `AirLabel.app` trong file .dmg, cửa sổ riêng |
 | Dữ liệu ảnh, nhãn | `%LOCALAPPDATA%\AirLabel\DuLieu` | `~/Library/Application Support/AirLabel/DuLieu` |
 | Kênh cập nhật | `phat_hanh/latest.json` | `phat_hanh/mac/latest.json` |
