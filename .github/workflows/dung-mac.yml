@@ -29,7 +29,7 @@ jobs:
       - name: Dựng .app và .dmg
         run: |
           set +e
-          ./mac/build_app.sh > build.log 2>&1
+          bash ./mac/build_app.sh > build.log 2>&1
           code=$?
           if [ $code -ne 0 ]; then
             msg=$(tail -n 40 build.log | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
