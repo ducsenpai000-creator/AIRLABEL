@@ -43,3 +43,33 @@ jobs:
         run: |
           gh release view mac >/dev/null 2>&1 || gh release create mac --title "AirLabel cho macOS" --notes "Bản cài macOS (.dmg). Apple Silicon: M1 trở lên. Intel: Mac đời cũ. Tải về, mở .dmg, kéo AirLabel vào Applications."
           gh release upload mac mac/AirLabel_Mac_${{ matrix.ten }}.dmg --clobber
+  gop:
+    # Bản gộp (universal2): một file .dmg cho cả Apple Silicon lẫn Intel. Dựng bằng Python universal2 của python.org.
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cài Python universal2 (python.org)
+        run: |
+          curl -fsSL -o py.pkg https://www.python.org/ftp/python/3.12.8/python-3.12.8-macos11.pkg
+          sudo installer -pkg py.pkg -target /
+          echo "/Library/Frameworks/Python.framework/Versions/3.12/bin" >> "$GITHUB_PATH"
+      - name: Dựng .app và .dmg (universal2)
+        env:
+          AIRLABEL_UNIVERSAL: "1"
+        run: |
+          set +e
+          python3 -c "import sys,platform; print(sys.version); print(platform.machine())"
+          bash ./mac/build_app.sh > build.log 2>&1
+          code=$?
+          if [ $code -ne 0 ]; then
+            msg=$(tail -n 40 build.log | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Log dung gop (40 dong cuoi)::$msg"
+          fi
+          tail -n 6 build.log
+          exit $code
+      - name: Đưa lên Releases (thẻ mac)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view mac >/dev/null 2>&1 || gh release create mac --title "AirLabel cho macOS" --notes "Bản cài macOS (.dmg)."
+          gh release upload mac mac/AirLabel_Mac_Universal.dmg --clobber

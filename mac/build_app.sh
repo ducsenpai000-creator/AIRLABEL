@@ -6,6 +6,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 REPO="${AIRLABEL_REPO:-ducsenpai000-creator/AIRLABEL}"
 ARCH="$(uname -m)"; if [ "$ARCH" = "arm64" ]; then TEN="AppleSilicon"; else TEN="Intel"; fi
+TARGET=""
+if [ "${AIRLABEL_UNIVERSAL:-0}" = "1" ]; then TEN="Universal"; TARGET="--target-arch universal2"; fi    # một bản chạy cả Apple Silicon lẫn Intel (cần Python universal2 của python.org)
 
 python3 -m pip install --quiet -r requirements.txt
 
@@ -38,10 +40,11 @@ rm -rf dist build
 python3 -m PyInstaller --noconfirm --windowed --name AirLabel --icon AirLabel.icns \
   --osx-bundle-identifier vn.airlabel.app \
   --add-data "app_goi/app:app" \
-  --hidden-import webview.platforms.cocoa \
+  --hidden-import webview.platforms.cocoa $TARGET \
   mac_shell.py
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VER" dist/AirLabel.app/Contents/Info.plist || true
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $VER" dist/AirLabel.app/Contents/Info.plist || true
+echo "Kiến trúc của app: $(lipo -archs dist/AirLabel.app/Contents/MacOS/AirLabel)"
 codesign --force --deep --sign - dist/AirLabel.app            # chữ ký "ad hoc": không cần tài khoản Apple Developer
 
 # 4. .dmg (kèm lối tắt Applications để kéo thả)
