@@ -1,0 +1,5 @@
+*.sh text eol=lf
+*.yml text eol=lf
+/mac/*.py text eol=lf
+/mac/*.txt text eol=lf
+*.command text eol=lf

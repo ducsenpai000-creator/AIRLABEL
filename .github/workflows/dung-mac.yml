@@ -1,0 +1,36 @@
+name: Dựng AirLabel cho macOS
+# Dựng AirLabel.app và .dmg (Apple Silicon và Intel) từ gói app đã phát hành ở phat_hanh/mac/, rồi đưa lên Releases (thẻ "mac").
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "mac/**"
+      - ".github/workflows/dung-mac.yml"
+      - "phat_hanh/mac/latest.json"
+permissions:
+  contents: write
+jobs:
+  dung:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ten: AppleSilicon
+            os: macos-14
+          - ten: Intel
+            os: macos-15-intel
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dựng .app và .dmg
+        run: ./mac/build_app.sh
+      - name: Đưa lên Releases (thẻ mac)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view mac >/dev/null 2>&1 || gh release create mac --title "AirLabel cho macOS" --notes "Bản cài macOS (.dmg). Apple Silicon: M1 trở lên. Intel: Mac đời cũ. Tải về, mở .dmg, kéo AirLabel vào Applications."
+          gh release upload mac mac/AirLabel_Mac_${{ matrix.ten }}.dmg --clobber

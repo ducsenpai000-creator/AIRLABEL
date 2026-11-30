@@ -2,11 +2,25 @@
 # Mã nguồn và công cụ dựng bản nằm trên máy phát triển, không đưa lên kho.
 /*
 !/.gitignore
+!/.gitattributes
 !/README.md
 !/phat_hanh/
+!/mac/
+!/.github/
 
 # không bao giờ đưa lên
 _bi_mat/
 /app/dist/
 __pycache__/
 *.pyc
+
+# kết quả dựng macOS (chỉ có trên máy dựng)
+/mac/dist/
+/mac/build/
+/mac/build_goi/
+/mac/app_goi/
+/mac/dmg_goi/
+/mac/*.iconset/
+/mac/*.icns
+/mac/*.dmg
+/mac/*.spec

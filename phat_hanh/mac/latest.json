@@ -1,12 +1,11 @@
 {
- "phien_ban": "1.5",
+ "phien_ban": "1.6",
  "ghi_chu": [
-  "Thêm bản cho macOS (thử nghiệm) tách riêng ở phat_hanh/mac/: chạy bằng Python 3 và Chrome/Edge, có tự cập nhật và hộp thoại chọn thư mục như bản Windows.",
-  "Máy chủ của app dùng chung được cho cả Windows và macOS (mở thư mục, thư mục xuất, kênh cập nhật theo hệ điều hành). Bản Windows không đổi cách dùng.",
-  "Thêm nút Ảnh đã xuất ở danh sách ảnh: chọn thư mục 1_NopBai đã xuất để thêm lại ảnh cùng nhãn."
+  "Bản macOS thật: cài AirLabel.app từ file .dmg (Apple Silicon và Intel), chạy trong cửa sổ riêng như app Windows, không cần trình duyệt, tự cập nhật.",
+  "Trên macOS, hộp thoại chọn thư mục của hệ điều hành dùng cho Xuất, Ảnh đã xuất và nút Thư mục. Bản Windows không đổi cách dùng."
  ],
- "tep": "phat_hanh/mac/AirLabel_app_mac_1.5.zip",
- "sha256": "0aed11b3f7a20bfad2c85b90fd27d9ee7ada412acc10709dfcbab3f24321eba1",
- "kich_thuoc": 9484526,
- "bo_cai": "phat_hanh/mac/AirLabel_Mac_1.5.zip"
+ "tep": "phat_hanh/mac/AirLabel_app_mac_1.6.zip",
+ "sha256": "4bd7632887d205c1c9fb2f072e492ef76d6eb0cf20afbf70dceda4d20d46fbb6",
+ "kich_thuoc": 9483945,
+ "bo_cai": "https://github.com/ducsenpai000-creator/AIRLABEL/releases/tag/mac"
 }
