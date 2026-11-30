@@ -1,12 +1,10 @@
 {
- "phien_ban": "1.6.6",
+ "phien_ban": "1.6.7",
  "ghi_chu": [
-  "Khoét và đổi lớp (phím O): vẽ một phần của nhãn đang chọn rồi cho phần đó thành lớp khác, chọn lớp ở thanh phía trên bản đồ.",
-  "Ẩn / hiện nhãn nhanh: nút cạnh Khóa nhãn; nhãn ẩn không vẽ trên bản đồ nhưng vẫn giữ dữ liệu và vẫn xuất. Nút Hiện nhãn đã ẩn ở bảng Lớp hiển thị.",
-  "Tự khoét nhãn cùng tầng: nhãn vừa vẽ, sửa hoặc đổi lớp đè lên nhãn khác lớp cùng tầng thì nhãn bị đè tự bị khoét chừa chỗ; nếu phủ trọn nhãn nhỏ thì khoét lỗ nhãn mới chừa chỗ cho nhãn nhỏ. Không áp dụng cho khung bbox, normal, nhãn khóa. Tắt được ở bảng Lớp hiển thị."
+  "Đổi icon công cụ Khoét và đổi lớp: hình khoét lỗ kèm cặp mũi tên vòng tròn."
  ],
- "tep": "phat_hanh/AirLabel_app_1.6.6.zip",
- "sha256": "d22ef7cd7376643543fcd94c05218a35c9f5e2bebd97f4c5aa65ef146dfcf93a",
- "kich_thuoc": 9492605,
+ "tep": "phat_hanh/AirLabel_app_1.6.7.zip",
+ "sha256": "16bc53cb59ff2d1a14f7de926a889ee1d52e96f07daaaea3206d14af1516e895",
+ "kich_thuoc": 9492703,
  "bo_cai": "phat_hanh/AirLabel_CaiDat_1.6.exe"
 }
