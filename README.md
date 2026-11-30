@@ -24,7 +24,7 @@ Công cụ gán nhãn ảnh vệ tinh sân bay theo Quy trình V2. Mọi xử l�
 ## Dùng (cả hai hệ)
 - Chỉ nhận ảnh **GeoTIFF (.tif)** có tọa độ.
 - Xuất ra một dạng duy nhất: gói nộp kiểm duyệt theo Quy trình V2 mục 8.3 (`1_NopBai/<người gán>/<lô>/<mã ảnh>/`), ghi thẳng thành thư mục (không nén zip) vào nơi bạn chọn qua hộp thoại chọn thư mục.
-- Mở lại ảnh đã xuất: nút **Ảnh đã xuất** ở danh sách ảnh, chọn thư mục `1_NopBai`.
+- Mở lại ảnh đã xuất: nút **Thư mục** ở danh sách ảnh, chọn thư mục `1_NopBai` (hoặc thư mục ảnh thường, nút tự nhận ra).
 - Cập nhật hay cài lại không đụng tới dữ liệu.
 
 ## Cập nhật

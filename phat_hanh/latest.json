@@ -1,11 +1,11 @@
 {
- "phien_ban": "1.6",
+ "phien_ban": "1.6.1",
  "ghi_chu": [
-  "Bản macOS thật: cài AirLabel.app từ file .dmg (Apple Silicon và Intel), chạy trong cửa sổ riêng như app Windows, không cần trình duyệt, tự cập nhật.",
-  "Trên macOS, hộp thoại chọn thư mục của hệ điều hành dùng cho Xuất, Ảnh đã xuất và nút Thư mục. Bản Windows không đổi cách dùng."
+  "Nút Thư mục tự nhận cả thư mục đã xuất (1_NopBai); bỏ nút Ảnh đã xuất riêng.",
+  "Sửa lỗi nhãn tọa độ nhỏ của ảnh trước còn nằm lại trên bản đồ khi đổi ảnh, thêm ảnh hoặc xóa ảnh."
  ],
- "tep": "phat_hanh/AirLabel_app_1.6.zip",
- "sha256": "7ac81241bdb98e6f20a752ab5a88bbc3ace08e5885581ad3349a5cc5ff6b6d31",
- "kich_thuoc": 9837577,
+ "tep": "phat_hanh/AirLabel_app_1.6.1.zip",
+ "sha256": "3773f19157847c55ce474d2e5a4d8b75e55187703fed06de8e733e48b106381c",
+ "kich_thuoc": 9487443,
  "bo_cai": "phat_hanh/AirLabel_CaiDat_1.6.exe"
 }
