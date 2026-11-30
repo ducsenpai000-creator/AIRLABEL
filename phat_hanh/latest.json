@@ -1,12 +1,12 @@
 {
- "phien_ban": "1.4",
+ "phien_ban": "1.5",
  "ghi_chu": [
-  "Chốt ảnh xong thì app tự chuyển sang tab Xuất.",
-  "Ranh giới sân bay không còn giới hạn số nút: bỏ cảnh báo tối đa 20 nút, AI vẽ ranh giới giữ nguyên toàn bộ nút.",
-  "Mở lại thư mục đã xuất nhớ đúng lô đã nộp, xuất lại không sửa gì thì không sinh lô mới."
+  "Thêm bản cho macOS (thử nghiệm) tách riêng ở phat_hanh/mac/: chạy bằng Python 3 và Chrome/Edge, có tự cập nhật và hộp thoại chọn thư mục như bản Windows.",
+  "Máy chủ của app dùng chung được cho cả Windows và macOS (mở thư mục, thư mục xuất, kênh cập nhật theo hệ điều hành). Bản Windows không đổi cách dùng.",
+  "Thêm nút Ảnh đã xuất ở danh sách ảnh: chọn thư mục 1_NopBai đã xuất để thêm lại ảnh cùng nhãn."
  ],
- "tep": "phat_hanh/AirLabel_app_1.4.zip",
- "sha256": "6091acac5fe776c81fe4cca3282b6d158082fd35f3c1e93a93d7de0194db04c4",
- "kich_thuoc": 9834094,
+ "tep": "phat_hanh/AirLabel_app_1.5.zip",
+ "sha256": "5cc3c7d79ec8e54a56e731f21206a62abe0f2568ebcb94443df8368c42bbf881",
+ "kich_thuoc": 9484811,
  "bo_cai": "phat_hanh/AirLabel_CaiDat_1.4.exe"
 }
