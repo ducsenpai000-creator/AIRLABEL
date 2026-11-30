@@ -1,10 +1,10 @@
 {
- "phien_ban": "1.6.4",
+ "phien_ban": "1.6.5",
  "ghi_chu": [
-  "Mở thẳng file .zip không cần giải nén: thêm trường hợp zip nằm trong zip và zip chỉ chứa ảnh TIF thường (gói V2 nén lại vẫn mở như trước)."
+  "Mask lớp: thanh độ đậm, cách vẽ cạnh và ô Tô cả vùng nền chỉ hiện khi bật Mask lớp."
  ],
- "tep": "phat_hanh/AirLabel_app_1.6.4.zip",
- "sha256": "e7a0e131148b917d7e208db73b3ae18d31381cb47d28502ad7dbf5e270b010c1",
- "kich_thuoc": 9489020,
+ "tep": "phat_hanh/AirLabel_app_1.6.5.zip",
+ "sha256": "e5d406375ab8be51a3e69222395bcfcb5411b27b6b1ca02129f8402bc790b8c4",
+ "kich_thuoc": 9489068,
  "bo_cai": "phat_hanh/AirLabel_CaiDat_1.6.exe"
 }

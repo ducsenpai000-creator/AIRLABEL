@@ -1,10 +1,10 @@
 {
- "phien_ban": "1.6.4",
+ "phien_ban": "1.6.5",
  "ghi_chu": [
-  "Mở thẳng file .zip không cần giải nén: thêm trường hợp zip nằm trong zip và zip chỉ chứa ảnh TIF thường (gói V2 nén lại vẫn mở như trước)."
+  "Mask lớp: thanh độ đậm, cách vẽ cạnh và ô Tô cả vùng nền chỉ hiện khi bật Mask lớp."
  ],
- "tep": "phat_hanh/mac/AirLabel_app_mac_1.6.4.zip",
- "sha256": "aef30eae4073a53680169a144c7242e948f7cc97c4d1b039dfd0d024fbd31c7f",
- "kich_thuoc": 9485464,
+ "tep": "phat_hanh/mac/AirLabel_app_mac_1.6.5.zip",
+ "sha256": "7354fa3e9fb390ca99f2de13a73ea0eac2250c3b5c7341262f6c884173f44b1e",
+ "kich_thuoc": 9485512,
  "bo_cai": "https://github.com/ducsenpai000-creator/AIRLABEL/releases/tag/mac"
 }
