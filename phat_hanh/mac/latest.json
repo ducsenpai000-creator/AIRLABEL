@@ -1,10 +1,13 @@
 {
- "phien_ban": "1.6.7",
+ "phien_ban": "1.6.10",
  "ghi_chu": [
-  "Đổi icon công cụ Khoét và đổi lớp: hình khoét lỗ kèm cặp mũi tên vòng tròn."
+  "Khoét, cắt, gộp: tự bỏ nét thừa sót lại (đường thẳng không diện tích, mảnh mỏng dọc mép khoét). Nhãn cũ đã có nét thừa thì chọn nhãn và bấm Dọn nét thừa; khi xuất gói cũng tự dọn.",
+  "(Từ bản 1.6.9) Gộp nhãn: hai vùng chạm mép nhưng lệch nhẹ (khe nhỏ, toạ độ lệch vài phần nghìn px, chạm một đỉnh) giờ gộp liền thành một vùng, không còn để lại hai mảnh rời bắt phải xóa nút hay kéo nút.",
+  "(Từ bản 1.6.9) Sửa nút làm nhãn đứt rời thành nhiều mảnh thì tự tách thành các nhãn riêng (cùng lớp), không cần bấm Tách; một lần Ctrl+Z trả lại.",
+  "(Từ bản 1.6.8) Sửa lỗi AI vẽ sẵn báo lỗi ở ảnh đã có ranh giới sân bay (hàm giới hạn AI trong ranh giới đọc sai dữ liệu nhãn)."
  ],
- "tep": "phat_hanh/mac/AirLabel_app_mac_1.6.7.zip",
- "sha256": "d0b37aa63977e7610766d736089c45c2489937f868516d2664939101805082f6",
- "kich_thuoc": 9489147,
+ "tep": "phat_hanh/mac/AirLabel_app_mac_1.6.10.zip",
+ "sha256": "969d3183debdc56ccc39bdbfdedea1aa98d0a547672e005ae41b49522e4b4834",
+ "kich_thuoc": 9492117,
  "bo_cai": "https://github.com/ducsenpai000-creator/AIRLABEL/releases/tag/mac"
 }

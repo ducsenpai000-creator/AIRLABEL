@@ -1,10 +1,13 @@
 {
- "phien_ban": "1.6.7",
+ "phien_ban": "1.6.10",
  "ghi_chu": [
-  "Đổi icon công cụ Khoét và đổi lớp: hình khoét lỗ kèm cặp mũi tên vòng tròn."
+  "Khoét, cắt, gộp: tự bỏ nét thừa sót lại (đường thẳng không diện tích, mảnh mỏng dọc mép khoét). Nhãn cũ đã có nét thừa thì chọn nhãn và bấm Dọn nét thừa; khi xuất gói cũng tự dọn.",
+  "(Từ bản 1.6.9) Gộp nhãn: hai vùng chạm mép nhưng lệch nhẹ (khe nhỏ, toạ độ lệch vài phần nghìn px, chạm một đỉnh) giờ gộp liền thành một vùng, không còn để lại hai mảnh rời bắt phải xóa nút hay kéo nút.",
+  "(Từ bản 1.6.9) Sửa nút làm nhãn đứt rời thành nhiều mảnh thì tự tách thành các nhãn riêng (cùng lớp), không cần bấm Tách; một lần Ctrl+Z trả lại.",
+  "(Từ bản 1.6.8) Sửa lỗi AI vẽ sẵn báo lỗi ở ảnh đã có ranh giới sân bay (hàm giới hạn AI trong ranh giới đọc sai dữ liệu nhãn)."
  ],
- "tep": "phat_hanh/AirLabel_app_1.6.7.zip",
- "sha256": "16bc53cb59ff2d1a14f7de926a889ee1d52e96f07daaaea3206d14af1516e895",
- "kich_thuoc": 9492703,
+ "tep": "phat_hanh/AirLabel_app_1.6.10.zip",
+ "sha256": "9ab9e569feb1562d13d8b11cf20673ce50af0c680681dc5558fdcc77f6294a54",
+ "kich_thuoc": 9495670,
  "bo_cai": "phat_hanh/AirLabel_CaiDat_1.6.exe"
 }
