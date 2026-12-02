@@ -5,5 +5,7 @@ pillow>=10.0.0
 PyYAML>=6.0.0
 opencv-python-headless>=4.10.0
 shapely>=2.0.0
-onnxruntime>=1.19.0
+# Windows: bản DirectML chạy được GPU của mọi hãng (NVIDIA, AMD, Intel) và vẫn có CPU; macOS: bản thường (chạy CPU)
+onnxruntime>=1.19.0; sys_platform != "win32"
+onnxruntime-directml>=1.19.0; sys_platform == "win32"
 contourpy>=1.2.0

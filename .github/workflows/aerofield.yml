@@ -151,7 +151,7 @@ jobs:
                   for b in iter(lambda: f.read(1 << 20), b""):
                       h.update(b)
               return {"file": p.name, "sha256": h.hexdigest(), "kich_thuoc": p.stat().st_size}
-          m = {"phien_ban": "3", "ma_nguon": info(d / "aerofield_code_v3.tar.gz"),
+          m = {"phien_ban": "4", "ma_nguon": info(d / "aerofield_code_v3.tar.gz"),
                "model": [info(d / n) for n in ("gsd_estimator_fp16.onnx", "stage1_16g_fp16.onnx", "stage2_16g_fp16.onnx")],
                "python": {k: info(d / f"aerofield_py_{k}.tar.gz") for k in ("win_x64", "mac_arm64", "mac_x64")}}
           (d / "aerofield.json").write_text(json.dumps(m, indent=1), encoding="utf-8")

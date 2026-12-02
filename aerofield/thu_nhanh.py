@@ -17,11 +17,12 @@ img[540:700, 480:540] = (140, 140, 145)                     # "đường lăn"
 Image.fromarray(img).save(tmp / "thu.png")
 env = {**os.environ, "PYTHONPATH": str(d), "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}; env.pop("PYTHONHOME", None)
 t0 = time.time()
-p = subprocess.Popen([sys.executable, "-u", str(d / "src" / "infer_v3_offline.py"), "--worker", "--bundle-dir", str(d / "models"), "--r6-refine"], cwd=str(d), env=env,
+lanh = Path(__file__).resolve().parent / "aero_lanh.py"       # cùng trình khởi động mà app dùng
+p = subprocess.Popen([sys.executable, "-u", str(lanh), str(d), "--worker", "--bundle-dir", str(d / "models"), "--r6-refine"], cwd=str(d), env=env,
                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8")
 def doc():
     return json.loads(p.stdout.readline() or "{}")
-m = doc(); print("ready:", m.get("type"), m.get("provider"))
+m = doc(); print("ready:", m.get("type"), "| thiet bi:", m.get("provider"))
 if m.get("type") != "ready":
     print(p.stderr.read()[-1500:]); sys.exit(1)
 (tmp / "ra").mkdir()
