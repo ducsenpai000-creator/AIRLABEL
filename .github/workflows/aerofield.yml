@@ -126,6 +126,12 @@ jobs:
           tar -xzf tai/aerofield_code_v3.tar.gz -C AeroFieldNet_v3_Embed
           cp tai/*.onnx AeroFieldNet_v3_Embed/models/
           if [ -f py/python.exe ]; then PY=py/python.exe; else PY=py/bin/python3; fi
+          # Bắt buộc: chạy bằng CPU (xác nhận gói Python, model, mã đều dùng được)
+          "$PY" aerofield/thu_nhanh.py "$PWD/AeroFieldNet_v3_Embed" --cpu
+      - name: Thử cả GPU (chỉ để tham khảo; máy dựng của GitHub không có card đồ họa)
+        continue-on-error: true
+        run: |
+          if [ -f py/python.exe ]; then PY=py/python.exe; else PY=py/bin/python3; fi
           "$PY" aerofield/thu_nhanh.py "$PWD/AeroFieldNet_v3_Embed"
   phat_hanh:
     needs: [kiem_tra]

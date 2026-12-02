@@ -1,5 +1,6 @@
 """Kiểm tra nhanh AeroField đã cài đủ chưa: chạy tiến trình nền đúng như app (JSON từng dòng) trên một ảnh tổng hợp, mong nhận được kết quả.
-    python thu_nhanh.py <thư_mục_AeroFieldNet_v3_Embed>
+    python thu_nhanh.py <thư_mục_AeroFieldNet_v3_Embed> [--cpu]
+--cpu: ép chạy CPU (máy dựng của GitHub không có card đồ họa nên không thử GPU được).
 Chạy bằng chính Python đóng gói sẵn (py/python.exe hoặc py/bin/python3)."""
 import json, os, subprocess, sys, tempfile, time
 from pathlib import Path
@@ -16,6 +17,8 @@ img[470:550, 60:960:40] = (230, 230, 230)
 img[540:700, 480:540] = (140, 140, 145)                     # "đường lăn"
 Image.fromarray(img).save(tmp / "thu.png")
 env = {**os.environ, "PYTHONPATH": str(d), "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}; env.pop("PYTHONHOME", None)
+if "--cpu" in sys.argv:
+    env["AIRLABEL_AERO_CPU"] = "1"
 t0 = time.time()
 lanh = Path(__file__).resolve().parent / "aero_lanh.py"       # cùng trình khởi động mà app dùng
 p = subprocess.Popen([sys.executable, "-u", str(lanh), str(d), "--worker", "--bundle-dir", str(d / "models"), "--r6-refine"], cwd=str(d), env=env,
