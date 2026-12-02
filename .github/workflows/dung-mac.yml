@@ -106,8 +106,8 @@ jobs:
             --notes "Bản cài macOS (.dmg) của AirLabel $VER. Apple Silicon: M1 trở lên. Intel: Mac đời cũ. Bản gộp dùng được cả hai (thử nghiệm). Tải về, mở .dmg, kéo AirLabel vào Applications." \
             dmg/AirLabel_Mac_AppleSilicon.dmg dmg/AirLabel_Mac_Intel.dmg dmg/AirLabel_Mac_Universal.dmg
           gh release edit "$TAG" --draft=false --latest
-          # giữ 3 Release phiên bản gần nhất (thẻ "mac" cũ giữ nguyên để link cũ còn tải được)
-          for t in $(gh release list --limit 50 --json tagName --jq '[.[]|select(.tagName|test("^v[0-9]"))]|.[3:]|.[].tagName'); do
-            gh release delete "$t" --yes --cleanup-tag || true
+          # chỉ giữ Release mới nhất (và Release AeroField): xóa các bản cũ, kể cả thẻ "mac" cũ. Làm SAU khi bản mới đã công bố nên link "latest" không bao giờ trống.
+          for t in $(gh release list --limit 100 --json tagName --jq '.[].tagName'); do
+            if [ "$t" != "$TAG" ] && [ "$t" != "aerofield-v3" ]; then gh release delete "$t" --yes --cleanup-tag || true; fi
           done
           echo "Đã công bố $TAG"

@@ -1,0 +1,79 @@
+name: Kiểm tra GPU Mac cho AeroField
+# Chạy model AeroField của Release "aerofield-v3" bằng CPU và bằng GPU Mac (CoreML) trên máy dựng macOS thật, so kết quả,
+# rồi đưa file mac_gpu.json (rất nhỏ) lên Release đó. App Mac đọc file này: chỉ bật GPU mặc định khi cả kết quả khớp CPU.
+# Không dựng lại model hay gói Python (dùng file đã có trong Release).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "aerofield/so_coreml.py"
+      - ".github/workflows/aerofield-macgpu.yml"
+permissions:
+  contents: write
+concurrency:
+  group: aerofield-macgpu
+  cancel-in-progress: false
+env:
+  TAG: aerofield-v3
+jobs:
+  so:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - khoa: mac_arm64
+            os: macos-15
+          - khoa: mac_x64
+            os: macos-15-intel
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tải gói Python và model từ Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          gh release download "$TAG" --pattern "aerofield_py_${{ matrix.khoa }}.tar.gz" --pattern "stage2_16g_fp16.onnx"
+          mkdir -p py && tar -xzf aerofield_py_${{ matrix.khoa }}.tar.gz -C py
+      - name: So CPU với GPU (CoreML)
+        run: |
+          set +e
+          py/bin/python3 aerofield/so_coreml.py stage2_16g_fp16.onnx mac_gpu_${{ matrix.khoa }}.json
+          cat mac_gpu_${{ matrix.khoa }}.json
+          test -f mac_gpu_${{ matrix.khoa }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macgpu-${{ matrix.khoa }}
+          path: mac_gpu_${{ matrix.khoa }}.json
+          retention-days: 3
+  dang:
+    needs: [so]
+    if: always() && needs.so.result != 'cancelled'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: macgpu-*
+          path: kq
+          merge-multiple: true
+      - name: Ghi mac_gpu.json lên Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -e
+          python3 - <<'PY'
+          import json, pathlib
+          out = {}
+          for k in ("mac_arm64", "mac_x64"):
+              p = pathlib.Path("kq") / f"mac_gpu_{k}.json"
+              try:
+                  d = json.loads(p.read_text(encoding="utf-8"))
+              except Exception:
+                  d = {}
+              out[k] = {"ok": bool(d.get("ok")), "khop_nhan": d.get("khop_nhan"), "thiet_bi": d.get("thiet_bi"), "gpu_lan2_giay": d.get("gpu_lan2_giay"), "cpu_giay": d.get("cpu_giay"), "loi": d.get("loi")}
+          pathlib.Path("mac_gpu.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
+          print(json.dumps(out, indent=1))
+          PY
+          gh release upload "$TAG" mac_gpu.json --clobber
