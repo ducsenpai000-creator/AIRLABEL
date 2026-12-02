@@ -78,7 +78,7 @@ jobs:
           cd aerofield_src/models
           cat stage2_16g_fp16.onnx.part1 stage2_16g_fp16.onnx.part2 > stage2_16g_fp16.onnx
           rm -f stage2_16g_fp16.onnx.part1 stage2_16g_fp16.onnx.part2
-          sha256sum -c SHA256SUMS
+          tr -d '\r' < SHA256SUMS | sha256sum -c -
           cd ../..
           mkdir -p out code_goi/models
           cp -r aerofield_src/code/. code_goi/
