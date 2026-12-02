@@ -1,10 +1,12 @@
 {
- "phien_ban": "1.7",
+ "phien_ban": "1.8",
  "ghi_chu": [
-  "Đổi số phiên bản thành 1.7 cho cả Windows và macOS. Nội dung giống 1.6.10: gộp nhãn chắc hơn, tự tách khi đứt nhãn, dọn nét thừa, sửa lỗi AI trong ranh giới sân bay."
+  "Thêm AI AeroField v3 (Windows và macOS): vẽ sẵn ranh giới sân bay, đường băng, đường lăn, đường giao thông, bãi đỗ máy bay; hợp với ảnh cảnh rộng có sân bay nhỏ. Vào tab Model, bấm Tải AeroField (khoảng 385 MB, một lần, cần Internet). Chạy bằng CPU, chỉ gán trong ranh giới sân bay.",
+  "AeroField chạy bằng GPU trên Windows (DirectML, mọi card NVIDIA/AMD/Intel; ưu tiên card rời): nhanh hơn CPU khoảng 5 đến 15 lần. Có ô Dùng GPU nếu có; GPU lỗi thì tự chạy lại bằng CPU. Ai đã tải AeroField sẽ thấy nút Nâng cấp (khoảng 165 MB). Mac chạy bằng CPU. Tự tắt tiến trình nền sau 10 phút không dùng.",
+  "Sửa lỗi AI vẽ sẵn báo lỗi ở ảnh đã có ranh giới sân bay."
  ],
- "tep": "phat_hanh/AirLabel_app_1.7.zip",
- "sha256": "54ff7e9d93ff4efbc7e53abffc2d63b425eb444a12c2a135f201a0df999aa068",
- "kich_thuoc": 9845740,
+ "tep": "phat_hanh/AirLabel_app_1.8.zip",
+ "sha256": "2d2e30750cab8ac56026d5de12b4b125e4e060a3f7bb2e27950142dd53336f53",
+ "kich_thuoc": 9504719,
  "bo_cai": "phat_hanh/AirLabel_Windows.exe"
 }
