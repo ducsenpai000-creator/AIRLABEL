@@ -1,10 +1,11 @@
 {
- "phien_ban": "1.8.2",
+ "phien_ban": "1.8.3",
  "ghi_chu": [
-  "GPU Mac: kiểm tra tự động thử nhiều cấu hình CoreML (kể cả NeuralNetwork cho chip Apple) và app dùng cấu hình chạy đúng; không cấu hình nào khớp CPU thì Mac chạy CPU."
+  "Đổi mã lớp 27 từ normal về Ignore đúng Quy trình V2 (Bảng 1): shapefile, cột CLASS_NAME và tên lớp trong QGIS ghi Ignore; giá trị mask vẫn là 27. Cấu hình đã lưu tự chuyển, gói cũ ghi normal hoặc VungChuaXacDinh vẫn nhập lại được.",
+  "Ghi rõ phân nhóm A/B/C là mức độ thường gặp (A phổ biến, B có thể xuất hiện, C đặc thù), không phải thứ tự vẽ: tab Lớp có ô Xếp theo tầng vẽ hoặc nhóm A/B/C kèm chú thích, thẻ lớp hiện nhóm, hộp Hướng dẫn nhanh có giải thích."
  ],
- "tep": "phat_hanh/AirLabel_app_1.8.2.zip",
- "sha256": "123a447f1725547e61021adf0fa63b8be52b3ff7b137c5175e40a83d06044302",
- "kich_thuoc": 9505771,
+ "tep": "phat_hanh/AirLabel_app_1.8.3.zip",
+ "sha256": "5a60032a996e4fce74ff071b62fb7d0b5bef020751ea6c048e2c49ca3bfa85f0",
+ "kich_thuoc": 9506563,
  "bo_cai": "phat_hanh/AirLabel_Windows.exe"
 }
