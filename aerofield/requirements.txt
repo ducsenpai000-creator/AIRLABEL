@@ -1,0 +1,9 @@
+# Thư viện chạy AeroField v3 (ONNX Runtime, không cần PyTorch). Cài vào Python đóng gói sẵn bằng .github/workflows/aerofield.yml.
+numpy>=2.0.0
+scipy>=1.13.0
+pillow>=10.0.0
+PyYAML>=6.0.0
+opencv-python-headless>=4.10.0
+shapely>=2.0.0
+onnxruntime>=1.19.0
+contourpy>=1.2.0

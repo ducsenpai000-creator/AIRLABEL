@@ -1,0 +1,166 @@
+name: Đóng gói AeroField v3
+# Tạo Release "aerofield-v3" (đánh dấu pre-release để KHÔNG chiếm link "mới nhất" của bản cài macOS) gồm:
+#   - 3 model ONNX và mã suy luận (aerofield_code_v3.tar.gz);
+#   - gói Python đóng sẵn cùng thư viện cho Windows x64, macOS Apple Silicon, macOS Intel;
+#   - aerofield.json: danh sách file kèm mã băm, app đọc file này để tải.
+# Chạy khi đẩy lên nhánh aerofield-publish (nhánh tạm chứa model, xóa sau khi công bố nên model không nằm trong lịch sử nhánh main) hoặc bấm chạy tay.
+# Chỉ công bố khi cả ba nền tảng đã chạy thử thật (khởi động tiến trình nền, suy luận một ảnh tổng hợp) thành công.
+on:
+  workflow_dispatch:
+  push:
+    branches: [aerofield-publish]
+permissions:
+  contents: write
+concurrency:
+  group: aerofield
+  cancel-in-progress: false
+env:
+  TAG: aerofield-v3
+jobs:
+  goi_python:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - khoa: win_x64
+            os: windows-latest
+            pbs: x86_64-pc-windows-msvc
+          - khoa: mac_arm64
+            os: macos-15
+            pbs: aarch64-apple-darwin
+          - khoa: mac_x64
+            os: macos-15-intel
+            pbs: x86_64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tải Python 3.12 đóng gói sẵn
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          url=$(gh api repos/astral-sh/python-build-standalone/releases/latest --jq '.assets[].browser_download_url' | grep -E "cpython-3\.12\.[0-9]+(%2B|\+)[0-9]+-${{ matrix.pbs }}-install_only\.tar\.gz$" | head -1)
+          echo "URL: $url"
+          test -n "$url"
+          curl -fsSL -o pbs.tar.gz "$url"
+          tar -xzf pbs.tar.gz
+          ls python | head -20
+      - name: Cài thư viện
+        run: |
+          set -e
+          if [ -f python/python.exe ]; then PY=python/python.exe; else PY=python/bin/python3; fi
+          "$PY" --version
+          "$PY" -m pip install --no-warn-script-location -r aerofield/requirements.txt
+          "$PY" -c "import numpy, scipy, cv2, shapely, contourpy, yaml, PIL, onnxruntime as o; print('ok', numpy.__version__, scipy.__version__, cv2.__version__, shapely.__version__, o.__version__)"
+      - name: Thu gọn và nén
+        run: |
+          set -e
+          if [ -f python/python.exe ]; then PY=python/python.exe; else PY=python/bin/python3; fi
+          "$PY" aerofield/lam_gon.py python aerofield_py_${{ matrix.khoa }}.tar.gz
+          "$PY" -c "import numpy, scipy, cv2, shapely, contourpy, yaml, PIL, onnxruntime; print('van chay duoc sau khi thu gon')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: py-${{ matrix.khoa }}
+          path: aerofield_py_${{ matrix.khoa }}.tar.gz
+          if-no-files-found: error
+          retention-days: 3
+  ma_nguon:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ghép model và đóng gói mã
+        run: |
+          set -e
+          test -d aerofield_src/models || { echo "Thiếu aerofield_src/ (chỉ có trên nhánh aerofield-publish)"; exit 1; }
+          cd aerofield_src/models
+          cat stage2_16g_fp16.onnx.part1 stage2_16g_fp16.onnx.part2 > stage2_16g_fp16.onnx
+          rm -f stage2_16g_fp16.onnx.part1 stage2_16g_fp16.onnx.part2
+          sha256sum -c SHA256SUMS
+          cd ../..
+          mkdir -p out code_goi/models
+          cp -r aerofield_src/code/. code_goi/
+          cp aerofield_src/models/offline_config.yaml aerofield_src/models/export_summary.json code_goi/models/
+          tar -czf out/aerofield_code_v3.tar.gz -C code_goi .
+          cp aerofield_src/models/*.onnx out/
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ma-nguon
+          path: out/*
+          if-no-files-found: error
+          retention-days: 3
+  kiem_tra:
+    needs: [goi_python, ma_nguon]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - khoa: win_x64
+            os: windows-latest
+          - khoa: mac_arm64
+            os: macos-15
+          - khoa: mac_x64
+            os: macos-15-intel
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: py-${{ matrix.khoa }}
+          path: tai
+      - uses: actions/download-artifact@v4
+        with:
+          name: ma-nguon
+          path: tai
+      - name: Giải nén như app sẽ làm và chạy thử thật
+        run: |
+          set -e
+          mkdir -p py AeroFieldNet_v3_Embed
+          tar -xzf tai/aerofield_py_${{ matrix.khoa }}.tar.gz -C py
+          tar -xzf tai/aerofield_code_v3.tar.gz -C AeroFieldNet_v3_Embed
+          cp tai/*.onnx AeroFieldNet_v3_Embed/models/
+          if [ -f py/python.exe ]; then PY=py/python.exe; else PY=py/bin/python3; fi
+          "$PY" aerofield/thu_nhanh.py "$PWD/AeroFieldNet_v3_Embed"
+  phat_hanh:
+    needs: [kiem_tra]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: tai
+          merge-multiple: true
+      - name: Tạo aerofield.json và công bố Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -e
+          ls -la tai
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          d = pathlib.Path("tai")
+          def info(p):
+              h = hashlib.sha256()
+              with open(p, "rb") as f:
+                  for b in iter(lambda: f.read(1 << 20), b""):
+                      h.update(b)
+              return {"file": p.name, "sha256": h.hexdigest(), "kich_thuoc": p.stat().st_size}
+          m = {"phien_ban": "3", "ma_nguon": info(d / "aerofield_code_v3.tar.gz"),
+               "model": [info(d / n) for n in ("gsd_estimator_fp16.onnx", "stage1_16g_fp16.onnx", "stage2_16g_fp16.onnx")],
+               "python": {k: info(d / f"aerofield_py_{k}.tar.gz") for k in ("win_x64", "mac_arm64", "mac_x64")}}
+          (d / "aerofield.json").write_text(json.dumps(m, indent=1), encoding="utf-8")
+          print(json.dumps(m, indent=1))
+          PY
+          gh release view "$TAG" >/dev/null 2>&1 && gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" --draft --prerelease --target "${{ github.event.repository.default_branch }}" --title "AeroField v3 (model và thư viện)" \
+            --notes "Model AeroField v3 và gói Python cho Windows, macOS. App AirLabel tự tải khi bạn bấm 'Tải AeroField'; không cần tải tay." \
+            tai/aerofield.json tai/aerofield_code_v3.tar.gz tai/gsd_estimator_fp16.onnx tai/stage1_16g_fp16.onnx tai/stage2_16g_fp16.onnx \
+            tai/aerofield_py_win_x64.tar.gz tai/aerofield_py_mac_arm64.tar.gz tai/aerofield_py_mac_x64.tar.gz
+          gh release edit "$TAG" --draft=false --prerelease --latest=false
+          echo "Đã công bố $TAG"
