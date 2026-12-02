@@ -72,7 +72,8 @@ jobs:
                   d = json.loads(p.read_text(encoding="utf-8"))
               except Exception:
                   d = {}
-              out[k] = {"ok": bool(d.get("ok")), "khop_nhan": d.get("khop_nhan"), "thiet_bi": d.get("thiet_bi"), "gpu_lan2_giay": d.get("gpu_lan2_giay"), "cpu_giay": d.get("cpu_giay"), "loi": d.get("loi")}
+              out[k] = {"ok": bool(d.get("ok")), "dinh_dang": d.get("dinh_dang"), "don_vi": d.get("don_vi"), "khop_nhan": d.get("khop_nhan"), "thiet_bi": d.get("thiet_bi"),
+                        "gpu_lan2_giay": d.get("gpu_lan2_giay"), "cpu_giay": d.get("cpu_giay"), "loi": d.get("loi"), "thu": d.get("thu")}
           pathlib.Path("mac_gpu.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
           print(json.dumps(out, indent=1))
           PY

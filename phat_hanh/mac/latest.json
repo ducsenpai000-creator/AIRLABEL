@@ -1,10 +1,10 @@
 {
- "phien_ban": "1.8.1",
+ "phien_ban": "1.8.2",
  "ghi_chu": [
-  "AeroField trên Mac dùng GPU của máy (CoreML) khi có, không có hoặc lỗi thì chạy CPU. GPU Mac chỉ bật mặc định khi kiểm tra tự động trên máy Mac thật cho kết quả khớp CPU; có ô Dùng GPU nếu có để bật tắt tay."
+  "GPU Mac: kiểm tra tự động thử nhiều cấu hình CoreML (kể cả NeuralNetwork cho chip Apple) và app dùng cấu hình chạy đúng; không cấu hình nào khớp CPU thì Mac chạy CPU."
  ],
- "tep": "phat_hanh/mac/AirLabel_app_mac_1.8.1.zip",
- "sha256": "1454177bbb8d2fa0b6cb562cd302d8e38da9fd020e2c7b3909eec31f684773e5",
- "kich_thuoc": 9502007,
+ "tep": "phat_hanh/mac/AirLabel_app_mac_1.8.2.zip",
+ "sha256": "eca06a2ac90e7cfa23d0fe85a5716360a2a6ae489d93b54f46b259a247882272",
+ "kich_thuoc": 9502184,
  "bo_cai": "https://github.com/ducsenpai000-creator/AIRLABEL/releases/latest"
 }

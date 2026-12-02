@@ -27,14 +27,26 @@ try:
     feeds = {i.name: mau(i.shape, np.float16 if "float16" in i.type else np.float32) for i in cpu.get_inputs()}
     t = time.time(); a = cpu.run(None, feeds)[0].astype(np.float32); kq["cpu_giay"] = round(time.time() - t, 2)
     if kq["co_coreml"]:
-        g = ort.InferenceSession(mo, providers=[("CoreMLExecutionProvider", {"ModelFormat": "MLProgram", "MLComputeUnits": "CPUAndGPU"}), "CPUExecutionProvider"])
-        kq["thiet_bi"] = g.get_providers()[0]
-        t = time.time(); b = g.run(None, feeds)[0].astype(np.float32); kq["gpu_lan1_giay"] = round(time.time() - t, 2)   # gồm thời gian biên dịch
-        t = time.time(); b = g.run(None, feeds)[0].astype(np.float32); kq["gpu_lan2_giay"] = round(time.time() - t, 2)
-        kq["hoat_dong"] = kq["thiet_bi"] == "CoreMLExecutionProvider"
-        kq["khop_nhan"] = round(float((a.argmax(1) == b.argmax(1)).mean()), 4)
-        kq["sai_so_tb"] = round(float(np.abs(a - b).mean()), 5)
-        kq["ok"] = bool(kq["hoat_dong"] and kq["khop_nhan"] >= 0.99 and np.isfinite(b).all())
+        kq["thu"] = []
+        # thử lần lượt các cấu hình CoreML, lấy cấu hình đầu tiên chạy đúng (MLProgram trên chip Apple hay lỗi chuyển một số lớp, NeuralNetwork thì thường chạy được)
+        for dd, dv in (("MLProgram", "CPUAndGPU"), ("NeuralNetwork", "CPUAndGPU"), ("NeuralNetwork", "ALL"), ("MLProgram", "ALL")):
+            r = {"dinh_dang": dd, "don_vi": dv}
+            try:
+                g = ort.InferenceSession(mo, providers=[("CoreMLExecutionProvider", {"ModelFormat": dd, "MLComputeUnits": dv}), "CPUExecutionProvider"])
+                r["thiet_bi"] = g.get_providers()[0]
+                t = time.time(); b = g.run(None, feeds)[0].astype(np.float32); r["gpu_lan1_giay"] = round(time.time() - t, 2)   # gồm thời gian biên dịch
+                t = time.time(); b = g.run(None, feeds)[0].astype(np.float32); r["gpu_lan2_giay"] = round(time.time() - t, 2)
+                r["khop_nhan"] = round(float((a.argmax(1) == b.argmax(1)).mean()), 4)
+                r["sai_so_tb"] = round(float(np.abs(a - b).mean()), 5)
+                r["ok"] = bool(r["thiet_bi"] == "CoreMLExecutionProvider" and r["khop_nhan"] >= 0.99 and np.isfinite(b).all())
+            except Exception as e:
+                r["ok"] = False; r["loi"] = repr(e)[:300]
+            kq["thu"].append(r)
+            if r["ok"]:
+                kq.update({k: r[k] for k in ("dinh_dang", "don_vi", "thiet_bi", "gpu_lan1_giay", "gpu_lan2_giay", "khop_nhan", "sai_so_tb")}); kq["hoat_dong"] = True; kq["ok"] = True
+                break
+        if not kq["ok"]:
+            kq["loi"] = "; ".join(f"{r['dinh_dang']}/{r['don_vi']}: {r.get('loi') or ('khop ' + str(r.get('khop_nhan')))}" for r in kq["thu"])[:600]
 except Exception as e:                                  # lỗi bất kỳ: không bật GPU
     kq["loi"] = repr(e)[:400]
 json.dump(kq, open(ra, "w", encoding="utf-8"), indent=1)

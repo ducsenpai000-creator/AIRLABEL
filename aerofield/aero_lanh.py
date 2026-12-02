@@ -30,7 +30,8 @@ class _Phien(_Goc):
             ds = [("DmlExecutionProvider", {"performance_preference": "high_performance"}) if _ten(p) == "DmlExecutionProvider" else p for p in ds]
         elif sys.platform == "darwin" and "CoreMLExecutionProvider" in ort.get_available_providers() and all(_ten(p) == "CPUExecutionProvider" for p in ds):
             # Mac: GPU của chip Apple / Intel qua CoreML (engine AeroField chỉ biết CUDA và DirectML nên ta thêm vào đây); lỗi thì chạy CPU ở phần except bên dưới
-            op = {"ModelFormat": "MLProgram", "MLComputeUnits": "CPUAndGPU"}
+            dd, _, dv = (os.environ.get("AIRLABEL_AERO_COREML") or "MLProgram,CPUAndGPU").partition(",")      # cấu hình đã kiểm khớp CPU trên Mac cùng dòng (app lấy từ mac_gpu.json)
+            op = {"ModelFormat": dd or "MLProgram", "MLComputeUnits": dv or "CPUAndGPU"}
             if os.environ.get("AIRLABEL_AERO_CACHE"):
                 op["ModelCacheDirectory"] = os.environ["AIRLABEL_AERO_CACHE"]       # lưu bản đã biên dịch: các lần chạy sau nạp nhanh
             ds = [("CoreMLExecutionProvider", op), "CPUExecutionProvider"]
