@@ -1,5 +1,10 @@
 name: Dựng AirLabel cho macOS
-# Dựng AirLabel.app và .dmg (Apple Silicon và Intel) từ gói app đã phát hành ở phat_hanh/mac/, rồi đưa lên Releases (thẻ "mac").
+# Dựng AirLabel.app và .dmg (Apple Silicon, Intel, gộp) từ gói app đã phát hành ở phat_hanh/mac/.
+# KHÔNG ghi đè file đang phát hành (ghi đè = xóa rồi tải lại, link bị 404 trong lúc đó). Thay vào đó:
+#   1. mỗi job dựng xong chỉ cất file vào artifact;
+#   2. job "phat_hanh" chỉ chạy khi CẢ BA file đã dựng xong: tạo Release nháp v<phiên bản>, tải đủ 3 file lên, rồi mới công bố và đánh dấu "mới nhất";
+#   3. link cố định  releases/latest/download/<tên file>  luôn trỏ vào Release đầy đủ gần nhất, nên không có lúc nào bị 404.
+# Dựng hỏng một file thì không công bố gì, bản cũ vẫn tải được.
 on:
   workflow_dispatch:
   push:
@@ -10,6 +15,9 @@ on:
       - "phat_hanh/mac/latest.json"
 permissions:
   contents: write
+concurrency:
+  group: dung-mac
+  cancel-in-progress: false
 jobs:
   dung:
     strategy:
@@ -37,12 +45,12 @@ jobs:
           fi
           tail -n 5 build.log
           exit $code
-      - name: Đưa lên Releases (thẻ mac)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release view mac >/dev/null 2>&1 || gh release create mac --title "AirLabel cho macOS" --notes "Bản cài macOS (.dmg). Apple Silicon: M1 trở lên. Intel: Mac đời cũ. Tải về, mở .dmg, kéo AirLabel vào Applications."
-          gh release upload mac mac/AirLabel_Mac_${{ matrix.ten }}.dmg --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dmg-${{ matrix.ten }}
+          path: mac/AirLabel_Mac_${{ matrix.ten }}.dmg
+          if-no-files-found: error
+          retention-days: 3
   gop:
     # Bản gộp (universal2): một file .dmg cho cả Apple Silicon lẫn Intel. Dựng bằng Python universal2 của python.org.
     runs-on: macos-15
@@ -67,9 +75,39 @@ jobs:
           fi
           tail -n 6 build.log
           exit $code
-      - name: Đưa lên Releases (thẻ mac)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dmg-Universal
+          path: mac/AirLabel_Mac_Universal.dmg
+          if-no-files-found: error
+          retention-days: 3
+  phat_hanh:
+    needs: [dung, gop]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dmg-*
+          path: dmg
+          merge-multiple: true
+      - name: Công bố Release (đủ 3 file mới công bố)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view mac >/dev/null 2>&1 || gh release create mac --title "AirLabel cho macOS" --notes "Bản cài macOS (.dmg)."
-          gh release upload mac mac/AirLabel_Mac_Universal.dmg --clobber
+          set -e
+          VER=$(python3 -c "import json;print(json.load(open('phat_hanh/mac/latest.json'))['phien_ban'])")
+          TAG="v$VER"
+          ls -la dmg
+          test -f dmg/AirLabel_Mac_AppleSilicon.dmg && test -f dmg/AirLabel_Mac_Intel.dmg && test -f dmg/AirLabel_Mac_Universal.dmg
+          # dựng lại cùng một phiên bản: xóa Release cũ cùng thẻ (trong lúc đó "mới nhất" vẫn là bản trước nên link không hỏng)
+          gh release view "$TAG" >/dev/null 2>&1 && gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "AirLabel $VER cho macOS" \
+            --notes "Bản cài macOS (.dmg) của AirLabel $VER. Apple Silicon: M1 trở lên. Intel: Mac đời cũ. Bản gộp dùng được cả hai (thử nghiệm). Tải về, mở .dmg, kéo AirLabel vào Applications." \
+            dmg/AirLabel_Mac_AppleSilicon.dmg dmg/AirLabel_Mac_Intel.dmg dmg/AirLabel_Mac_Universal.dmg
+          gh release edit "$TAG" --draft=false --latest
+          # giữ 3 Release phiên bản gần nhất (thẻ "mac" cũ giữ nguyên để link cũ còn tải được)
+          for t in $(gh release list --limit 50 --json tagName --jq '[.[]|select(.tagName|test("^v[0-9]"))]|.[3:]|.[].tagName'); do
+            gh release delete "$t" --yes --cleanup-tag || true
+          done
+          echo "Đã công bố $TAG"
