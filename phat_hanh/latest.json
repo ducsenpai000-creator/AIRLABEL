@@ -1,11 +1,12 @@
 {
- "phien_ban": "1.8.3",
+ "phien_ban": "1.8.4",
  "ghi_chu": [
-  "Đổi mã lớp 27 từ normal về Ignore đúng Quy trình V2 (Bảng 1): shapefile, cột CLASS_NAME và tên lớp trong QGIS ghi Ignore; giá trị mask vẫn là 27. Cấu hình đã lưu tự chuyển, gói cũ ghi normal hoặc VungChuaXacDinh vẫn nhập lại được.",
-  "Ghi rõ phân nhóm A/B/C là mức độ thường gặp (A phổ biến, B có thể xuất hiện, C đặc thù), không phải thứ tự vẽ: tab Lớp có ô Xếp theo tầng vẽ hoặc nhóm A/B/C kèm chú thích, thẻ lớp hiện nhóm, hộp Hướng dẫn nhanh có giải thích."
+  "Sửa lỗi MẤT NHÃN: chuyển ảnh quá nhanh khi ảnh trước chưa nạp xong, hoặc một ảnh mở lỗi rồi mở ảnh khác, từng làm nhãn của ảnh đó bị ghi đè bằng danh sách rỗng. Nay chỉ lưu nhãn khi ảnh đã nạp xong; ảnh mở lỗi thì giữ nguyên nhãn đã lưu và báo rõ.",
+  "Sửa lỗi hai lần lưu cùng một ảnh đến sát nhau trên Windows bị đụng tệp tạm (PermissionError) và không lưu được.",
+  "Dự án QGIS trong gói xuất: mở ra là thấy ngay ảnh và nhãn. Trước đây dự án không lưu khung nhìn bản đồ (mở ra vùng trống) và QGIS 3.44 tự đổi mã của 6 lớp nên cây lớp không gắn được với lớp (ảnh, nhãn, ranh giới không hiện). Gói đã xuất trước đó phải xuất lại mới có bản sửa."
  ],
- "tep": "phat_hanh/AirLabel_app_1.8.3.zip",
- "sha256": "5a60032a996e4fce74ff071b62fb7d0b5bef020751ea6c048e2c49ca3bfa85f0",
- "kich_thuoc": 9506563,
+ "tep": "phat_hanh/AirLabel_app_1.8.4.zip",
+ "sha256": "e52924ec69e82dfd6ef93459d33dc40fea55b155503df5462ae4e8d2361eebce",
+ "kich_thuoc": 9508176,
  "bo_cai": "phat_hanh/AirLabel_Windows.exe"
 }
