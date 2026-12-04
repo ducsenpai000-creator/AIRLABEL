@@ -1,12 +1,10 @@
 {
- "phien_ban": "1.8.4",
+ "phien_ban": "1.8.5",
  "ghi_chu": [
-  "Sửa lỗi MẤT NHÃN: chuyển ảnh quá nhanh khi ảnh trước chưa nạp xong, hoặc một ảnh mở lỗi rồi mở ảnh khác, từng làm nhãn của ảnh đó bị ghi đè bằng danh sách rỗng. Nay chỉ lưu nhãn khi ảnh đã nạp xong; ảnh mở lỗi thì giữ nguyên nhãn đã lưu và báo rõ.",
-  "Sửa lỗi hai lần lưu cùng một ảnh đến sát nhau trên Windows bị đụng tệp tạm (PermissionError) và không lưu được.",
-  "Dự án QGIS trong gói xuất: mở ra là thấy ngay ảnh và nhãn. Trước đây dự án không lưu khung nhìn bản đồ (mở ra vùng trống) và QGIS 3.44 tự đổi mã của 6 lớp nên cây lớp không gắn được với lớp (ảnh, nhãn, ranh giới không hiện). Gói đã xuất trước đó phải xuất lại mới có bản sửa."
+  "Tự bo góc theo nhãn vẽ trước: hai nhãn khác tầng chồng nhau một phần nhỏ (từ 30% diện tích nhãn nhỏ hơn trở xuống) thì nhãn tạo sau tự bo góc: node của nó đi đúng theo node của nhãn tạo trước, hai nhãn chỉ chạm mép. Chồng nhiều hơn 30% giữ nguyên. Bật/tắt ở ô \"Tự bo góc theo nhãn vẽ trước\" trong bảng Lớp hiển thị; Ctrl+Z hoàn tác cùng thao tác vừa làm."
  ],
- "tep": "phat_hanh/mac/AirLabel_app_mac_1.8.4.zip",
- "sha256": "7355265ff6ad8fdc87382ce055b52ca7f26ed8df685c056517dd96bc052d883a",
- "kich_thuoc": 9504582,
+ "tep": "phat_hanh/mac/AirLabel_app_mac_1.8.5.zip",
+ "sha256": "2cc9b4b01f0ce6e52be085565f1fe46d48d6df83421f98f4a8a7a825afc54518",
+ "kich_thuoc": 9505330,
  "bo_cai": "https://github.com/ducsenpai000-creator/AIRLABEL/releases/latest"
 }
