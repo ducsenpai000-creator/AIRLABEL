@@ -1,10 +1,10 @@
 {
- "phien_ban": "1.8.5",
+ "phien_ban": "1.8.7",
  "ghi_chu": [
-  "Tự bo góc theo nhãn vẽ trước: hai nhãn khác tầng chồng nhau một phần nhỏ (từ 30% diện tích nhãn nhỏ hơn trở xuống) thì nhãn tạo sau tự bo góc: node của nó đi đúng theo node của nhãn tạo trước, hai nhãn chỉ chạm mép. Chồng nhiều hơn 30% giữ nguyên. Bật/tắt ở ô \"Tự bo góc theo nhãn vẽ trước\" trong bảng Lớp hiển thị; Ctrl+Z hoàn tác cùng thao tác vừa làm."
+  "Bỏ công cụ \"Khoét và đổi lớp\" (nút ở thanh công cụ bên trái và phím O). Khoét lỗ (K) giữ nguyên."
  ],
- "tep": "phat_hanh/AirLabel_app_1.8.5.zip",
- "sha256": "0e98310f3a680595f6ba2b7c81daaa3382a404aba044e91bfa8c263dc6fd3b9d",
- "kich_thuoc": 9508924,
+ "tep": "phat_hanh/AirLabel_app_1.8.7.zip",
+ "sha256": "efa3dd51426e9493f4610187fb68dde51f36751311a7d6a29956ca19782efe4d",
+ "kich_thuoc": 9507787,
  "bo_cai": "phat_hanh/AirLabel_Windows.exe"
 }
