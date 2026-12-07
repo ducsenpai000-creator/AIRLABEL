@@ -1,13 +1,16 @@
 {
- "phien_ban": "1.8.8",
+ "phien_ban": "1.9",
  "ghi_chu": [
-  "Theo Quy trình V2.1 (công cụ AirlabelTemp của nhóm): lớp 27 đổi mã thành VungChuaXacDinh và có ưu tiên thấp nhất, nhãn thật vẽ chồng lên thì phần chồng thuộc nhãn thật (trước đây lớp 27 đè lên mọi nhãn).",
-  "Diện tích tối thiểu tính bằng m² theo classes.csv của nhóm; cảnh báo kiểm cho từng mảnh.",
-  "QC ghi mã lỗi Q03–Q06 và cảnh báo C01–C05, C08, C09 như công cụ của nhóm; thêm C05 (VungChuaXacDinh chưa ghi lý do, nhập ở ô Lý do), C08 (một đối tượng nhiều khối rời), C09 (VungChuaXacDinh quá 5% vùng sân bay). Cảnh báo ZONE BIEN chỉ còn cho lớp chỉ có ở sân bay.",
-  "Gói nộp theo mẫu của nhóm: meta/<ID>.json khóa tiếng Anh (status, annotator, batch, zone_status, classes_checked, history, content_hash...), meta/<ID>_qc.json có errors, warnings, stats, pass; manifest.json có files theo đường dẫn; nhãn gộp không còn chồng nhau; trường thuộc tính các lớp như công cụ của nhóm, VungChuaXacDinh có cột LY_DO. Vẫn nhập được gói cũ."
+  "Giao diện gọn hơn: bỏ các đoạn chú thích dài, chỉ giữ nút và chữ ngắn.",
+  "Ẩn/hiện cột ảnh và bảng bên phải bằng nút ngay trên mỗi thanh (có hoạt ảnh thu vào, mở ra).",
+  "Cột ảnh: mỗi ảnh một hộp, trạng thái nằm dưới tên; lọc ảnh theo AI gán, Người gán, Đã chốt.",
+  "Tab Đối tượng đổi tên thành Thông tin, gồm thông tin ảnh và nút Định vị ảnh. Bỏ tab Model: các chức năng AI vẽ sẵn chuyển lên đầu tab Lớp.",
+  "Tab Xuất hiện định dạng gói nộp dạng cây thư mục.",
+  "Nền bản đồ một màu theo giao diện sáng/tối; thông báo tối đa 3 cái, tự tắt sau 2 giây; bỏ nút hiện nút (E) trên thanh công cụ (phím E vẫn dùng được) và thanh Độ rõ ảnh.",
+  "Ảnh 4 kênh Đỏ-Lục-Lam-Hồng ngoại (như NAIP) không còn bị coi kênh 4 là độ trong suốt."
  ],
- "tep": "phat_hanh/AirLabel_app_1.8.8.zip",
- "sha256": "efdd438e81988932617b4176b7580dbbd4153996f8e92a87f43a61994b8ee30b",
- "kich_thuoc": 9509467,
+ "tep": "phat_hanh/AirLabel_app_1.9.zip",
+ "sha256": "b0735431bb11874446279b11c346c89606fe2cae3c07784d0ec9b4aa17b9ae2a",
+ "kich_thuoc": 9505830,
  "bo_cai": "phat_hanh/AirLabel_Windows.exe"
 }
