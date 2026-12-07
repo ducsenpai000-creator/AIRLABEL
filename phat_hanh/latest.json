@@ -1,16 +1,10 @@
 {
- "phien_ban": "1.9",
+ "phien_ban": "1.9.1",
  "ghi_chu": [
-  "Giao diện gọn hơn: bỏ các đoạn chú thích dài, chỉ giữ nút và chữ ngắn.",
-  "Ẩn/hiện cột ảnh và bảng bên phải bằng nút ngay trên mỗi thanh (có hoạt ảnh thu vào, mở ra).",
-  "Cột ảnh: mỗi ảnh một hộp, trạng thái nằm dưới tên; lọc ảnh theo AI gán, Người gán, Đã chốt.",
-  "Tab Đối tượng đổi tên thành Thông tin, gồm thông tin ảnh và nút Định vị ảnh. Bỏ tab Model: các chức năng AI vẽ sẵn chuyển lên đầu tab Lớp.",
-  "Tab Xuất hiện định dạng gói nộp dạng cây thư mục.",
-  "Nền bản đồ một màu theo giao diện sáng/tối; thông báo tối đa 3 cái, tự tắt sau 2 giây; bỏ nút hiện nút (E) trên thanh công cụ (phím E vẫn dùng được) và thanh Độ rõ ảnh.",
-  "Ảnh 4 kênh Đỏ-Lục-Lam-Hồng ngoại (như NAIP) không còn bị coi kênh 4 là độ trong suốt."
+  "Tự bo góc theo nhãn vẽ trước: nâng ngưỡng từ 30% lên 40%. Hai nhãn khác tầng chồng nhau từ 40% diện tích nhãn nhỏ hơn trở xuống thì nhãn tạo sau tự bo góc; chồng nhiều hơn giữ nguyên."
  ],
- "tep": "phat_hanh/AirLabel_app_1.9.zip",
- "sha256": "b0735431bb11874446279b11c346c89606fe2cae3c07784d0ec9b4aa17b9ae2a",
- "kich_thuoc": 9505830,
+ "tep": "phat_hanh/AirLabel_app_1.9.1.zip",
+ "sha256": "79c6c1592a6b532f56b13900661169caba6114165f9e7ad71152793ae35b24da",
+ "kich_thuoc": 9505833,
  "bo_cai": "phat_hanh/AirLabel_Windows.exe"
 }
