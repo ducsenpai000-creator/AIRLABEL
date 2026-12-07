@@ -1,10 +1,11 @@
 {
- "phien_ban": "1.9.1",
+ "phien_ban": "1.9.2",
  "ghi_chu": [
-  "Tự bo góc theo nhãn vẽ trước: nâng ngưỡng từ 30% lên 40%. Hai nhãn khác tầng chồng nhau từ 40% diện tích nhãn nhỏ hơn trở xuống thì nhãn tạo sau tự bo góc; chồng nhiều hơn giữ nguyên."
+  "Lớp hiển thị: bỏ ô Ảnh gốc (và phím I), ảnh luôn hiện; xem mask bằng ô Mask lớp.",
+  "Mục Hiển thị chỉ còn Mượt và Pixel, bỏ chế độ Tự động (đang dùng Tự động thì về Mượt)."
  ],
- "tep": "phat_hanh/AirLabel_app_1.9.1.zip",
- "sha256": "79c6c1592a6b532f56b13900661169caba6114165f9e7ad71152793ae35b24da",
- "kich_thuoc": 9505833,
+ "tep": "phat_hanh/AirLabel_app_1.9.2.zip",
+ "sha256": "9c660c71c911b99975dbfa5f2917bc565f5627c8765c40eb9874f4b922f36ec8",
+ "kich_thuoc": 9505795,
  "bo_cai": "phat_hanh/AirLabel_Windows.exe"
 }

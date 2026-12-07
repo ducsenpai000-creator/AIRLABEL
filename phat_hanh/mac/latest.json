@@ -1,10 +1,11 @@
 {
- "phien_ban": "1.9.1",
+ "phien_ban": "1.9.2",
  "ghi_chu": [
-  "Tự bo góc theo nhãn vẽ trước: nâng ngưỡng từ 30% lên 40%. Hai nhãn khác tầng chồng nhau từ 40% diện tích nhãn nhỏ hơn trở xuống thì nhãn tạo sau tự bo góc; chồng nhiều hơn giữ nguyên."
+  "Lớp hiển thị: bỏ ô Ảnh gốc (và phím I), ảnh luôn hiện; xem mask bằng ô Mask lớp.",
+  "Mục Hiển thị chỉ còn Mượt và Pixel, bỏ chế độ Tự động (đang dùng Tự động thì về Mượt)."
  ],
- "tep": "phat_hanh/mac/AirLabel_app_mac_1.9.1.zip",
- "sha256": "80eb589f3b9c4ef1d5328c19b5ed95eb8de67b0a8417726faea5a8916000734a",
- "kich_thuoc": 9502239,
+ "tep": "phat_hanh/mac/AirLabel_app_mac_1.9.2.zip",
+ "sha256": "c0bb972449bd91fd18ab59058452b91af7aa8be697d9aa0f1707d0e9aa8b0ac9",
+ "kich_thuoc": 9502201,
  "bo_cai": "https://github.com/ducsenpai000-creator/AIRLABEL/releases/latest"
 }
