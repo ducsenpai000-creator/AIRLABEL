@@ -1,10 +1,13 @@
 {
- "phien_ban": "1.8.7",
+ "phien_ban": "1.8.8",
  "ghi_chu": [
-  "Bỏ công cụ \"Khoét và đổi lớp\" (nút ở thanh công cụ bên trái và phím O). Khoét lỗ (K) giữ nguyên."
+  "Theo Quy trình V2.1 (công cụ AirlabelTemp của nhóm): lớp 27 đổi mã thành VungChuaXacDinh và có ưu tiên thấp nhất, nhãn thật vẽ chồng lên thì phần chồng thuộc nhãn thật (trước đây lớp 27 đè lên mọi nhãn).",
+  "Diện tích tối thiểu tính bằng m² theo classes.csv của nhóm; cảnh báo kiểm cho từng mảnh.",
+  "QC ghi mã lỗi Q03–Q06 và cảnh báo C01–C05, C08, C09 như công cụ của nhóm; thêm C05 (VungChuaXacDinh chưa ghi lý do, nhập ở ô Lý do), C08 (một đối tượng nhiều khối rời), C09 (VungChuaXacDinh quá 5% vùng sân bay). Cảnh báo ZONE BIEN chỉ còn cho lớp chỉ có ở sân bay.",
+  "Gói nộp theo mẫu của nhóm: meta/<ID>.json khóa tiếng Anh (status, annotator, batch, zone_status, classes_checked, history, content_hash...), meta/<ID>_qc.json có errors, warnings, stats, pass; manifest.json có files theo đường dẫn; nhãn gộp không còn chồng nhau; trường thuộc tính các lớp như công cụ của nhóm, VungChuaXacDinh có cột LY_DO. Vẫn nhập được gói cũ."
  ],
- "tep": "phat_hanh/AirLabel_app_1.8.7.zip",
- "sha256": "efa3dd51426e9493f4610187fb68dde51f36751311a7d6a29956ca19782efe4d",
- "kich_thuoc": 9507787,
+ "tep": "phat_hanh/AirLabel_app_1.8.8.zip",
+ "sha256": "efdd438e81988932617b4176b7580dbbd4153996f8e92a87f43a61994b8ee30b",
+ "kich_thuoc": 9509467,
  "bo_cai": "phat_hanh/AirLabel_Windows.exe"
 }
