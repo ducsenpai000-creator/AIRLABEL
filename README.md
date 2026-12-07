@@ -25,11 +25,11 @@ Công cụ gán nhãn ảnh vệ tinh sân bay theo Quy trình V2. Mọi xử l�
 - Chỉ nhận ảnh **GeoTIFF (.tif)** có tọa độ.
 - Xuất ra một dạng duy nhất: gói nộp kiểm duyệt theo Quy trình V2 mục 8.3 (`1_NopBai/<người gán>/<lô>/<mã ảnh>/`), ghi thẳng thành thư mục (không nén zip) vào nơi bạn chọn qua hộp thoại chọn thư mục.
 - Mở lại ảnh đã xuất: nút **Thư mục** ở danh sách ảnh, chọn thư mục `1_NopBai` (hoặc thư mục ảnh thường, nút tự nhận ra).
-- AI AeroField v3 (tuỳ chọn, cả hai hệ): vẽ sẵn ranh giới sân bay, đường băng, đường lăn, đường giao thông, bãi đỗ máy bay; hợp với ảnh cảnh rộng có sân bay nhỏ. Vào tab **Model**, bấm **Tải AeroField** (khoảng 385 MB, một lần, cần Internet; sau đó dùng offline). Chạy bằng CPU, mỗi ảnh khoảng 1–4 phút.
+- AI AeroField v3 (tuỳ chọn, cả hai hệ): vẽ sẵn ranh giới sân bay, đường băng, đường lăn, đường giao thông, bãi đỗ máy bay; hợp với ảnh cảnh rộng có sân bay nhỏ. Vào tab **Lớp** (phần AI ở đầu tab), bấm **Tải AeroField** (khoảng 385 MB, một lần, cần Internet; sau đó dùng offline). Chạy bằng CPU, mỗi ảnh khoảng 1–4 phút.
 - Cập nhật hay cài lại không đụng tới dữ liệu.
 
 ## Cập nhật
-Mỗi lần mở, app tự kiểm tra bản mới (khi có mạng) và hỏi có cập nhật không, cả Windows lẫn macOS. Cũng có thể bấm Cài đặt > Cập nhật app > Kiểm tra cập nhật. Bản .dmg chỉ cần tải lại khi vỏ app đổi; thông thường app tự cập nhật.
+Mỗi lần mở, app tự kiểm tra bản mới (khi có mạng) và hỏi có cập nhật không, cả Windows lẫn macOS. Cũng có thể bấm Cài đặt > Cập nhật > Kiểm tra cập nhật. Bản .dmg chỉ cần tải lại khi vỏ app đổi; thông thường app tự cập nhật.
 
 ## Nội dung kho
 | Đường dẫn | Dùng để |
