@@ -1,10 +1,12 @@
 {
- "phien_ban": "1.9.4",
+ "phien_ban": "1.9.5",
  "ghi_chu": [
-  "Nút trỏ chuột của SAM (A), khung xoay (B) và xóa nút: kéo bản đồ thì nút trôi theo ảnh như ở polygon và chữ nhật, không còn đứng yên trên màn hình."
+  "Xóa một ảnh cũng phải xác nhận (hộp hỏi ghi tên ảnh và số nhãn sẽ mất), tránh lỡ tay bấm nút xóa hoặc phím Delete; sau khi xóa vẫn có nút Hoàn tác 12 giây.",
+  "Tọa độ nhãn lưu 6 chữ số thập phân (trước là 2): hết các chỗ chồng hoặc hở cỡ phần nghìn px giữa hai nhãn vẽ dính nhau.",
+  "Khi xuất gói: tự gọt các dải chồng rất mỏng dọc cạnh chung của hai nhãn khác lớp (vẽ dính lệch nút), mở QGIS không còn thấy chồng nhãn."
  ],
- "tep": "phat_hanh/AirLabel_app_1.9.4.zip",
- "sha256": "55cdb9e5a7dfd4e6870938a46c17520b25c0b60500fde0598afd53b68a539d02",
- "kich_thuoc": 9506600,
+ "tep": "phat_hanh/AirLabel_app_1.9.5.zip",
+ "sha256": "62802c203798a08acafd5d65f1175ae1a4d7d1d6680d28048a0c6909117f62b1",
+ "kich_thuoc": 9508703,
  "bo_cai": "phat_hanh/AirLabel_Windows.exe"
 }
