@@ -1,11 +1,18 @@
 {
- "phien_ban": "1.9.2",
+ "phien_ban": "1.9.3",
  "ghi_chu": [
-  "Lớp hiển thị: bỏ ô Ảnh gốc (và phím I), ảnh luôn hiện; xem mask bằng ô Mask lớp.",
-  "Mục Hiển thị chỉ còn Mượt và Pixel, bỏ chế độ Tự động (đang dùng Tự động thì về Mượt)."
+  "SAM (phím A): bấm góc thứ nhất rồi góc thứ hai của khung quanh đối tượng (như vẽ polygon), SAM tự tạo vùng lớp đang vẽ. Giữa hai lần bấm vẫn kéo, cuộn bản đồ để xem chỗ khác; Esc bỏ khung đang vẽ dở.",
+  "Bớt RAM: model AI vẽ sẵn, ranh giới sân bay và SAM tự nhả bộ nhớ sau 90 giây không dùng (lần sau nạp lại mất vài giây); ảnh gốc không còn bị giữ trong RAM khi chuyển, thêm hay xuất nhiều ảnh.",
+  "Chống mất nhãn khi ấn nhầm: giữ Ctrl+Z/Ctrl+Y không còn lặp liên tục; hoàn tác một bước đụng từ 10 nhãn trở lên (vd AI vẽ sẵn) phải ấn Ctrl+Z lần nữa; thông báo hoàn tác có nút Làm lại; sau hoàn tác không tự chọn cả loạt nhãn.",
+  "Xóa từ 10 vùng trở lên phải ấn Delete lần nữa; xóa nhiều ảnh phải xác nhận, nút Hoàn tác xóa ảnh hiện 12 giây.",
+  "Ẩn nhãn bằng phím L (hoặc ẩn lớp) có thanh báo trên bản đồ, bấm vào để hiện lại.",
+  "Sửa nút nhãn nhiều nút: chỉ hiện bớt nút theo mức phóng (thu nhỏ thưa, phóng to hiện đủ), hình nhãn giữ nguyên.",
+  "Ảnh lớn: lúc thu nhỏ, phần mới lộ ra có ảnh nền ngay, không còn trống.",
+  "Tab Thông tin gọn hơn; trạng thái ảnh nằm cạnh tên (tên dài thì rút gọn); thanh tab một hàng, cuộn ngang; bỏ dòng hướng dẫn dưới bản đồ.",
+  "Sửa lỗi: đổi ảnh xong dùng SAM đúng vùng cũ có thể lấy nhầm dữ liệu của ảnh trước."
  ],
- "tep": "phat_hanh/AirLabel_app_1.9.2.zip",
- "sha256": "9c660c71c911b99975dbfa5f2917bc565f5627c8765c40eb9874f4b922f36ec8",
- "kich_thuoc": 9505795,
+ "tep": "phat_hanh/AirLabel_app_1.9.3.zip",
+ "sha256": "0ef7cd5f2fd332985f7e83c87fa2e9f500d5b085ddf5b688bc2bdb9bb0b5e828",
+ "kich_thuoc": 9506509,
  "bo_cai": "phat_hanh/AirLabel_Windows.exe"
 }
