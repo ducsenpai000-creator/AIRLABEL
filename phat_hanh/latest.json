@@ -1,14 +1,8 @@
 {
- "phien_ban": "1.9.6",
- "ghi_chu": [
-  "Hai nhãn khác lớp chồng lên nhau (bất kể tầng, kể cả nằm trọn trong nhau) bắt buộc khoét: hiện hộp hỏi cho từng cặp, chọn khoét nhãn vẽ sau hoặc nhãn vẽ trước (khác tầng chọn sẵn nhãn tầng thấp, cùng tầng chọn sẵn nhãn vẽ sau). Rê chuột lên lựa chọn để xem trước hình sau khi khoét; nhiều cặp cùng hai lớp có ô làm tương tự.",
-  "Mọi cặp nhãn polygon (kể cả cùng lớp) phải cách nhau ít nhất 0,03 px, không được chạm hay dính nhau: vẽ hoặc sửa nhãn chạm, dính lệch nút vào nhãn khác thì tự cắt nhãn vừa vẽ chừa khoảng cách; hai nhãn cùng lớp chồng nhau thì tự cắt nhãn vẽ sau (muốn liền thì dùng Gộp).",
-  "Nhãn Ignore (Vùng chưa xác định) nằm trong hoặc đè lên nhãn khác: tự khoét nhãn kia chừa chỗ cho Ignore.",
-  "Chốt ảnh: còn cặp nhãn khác lớp chồng nhau thì chưa cho chốt, hỏi khoét từng cặp trước; các chỗ chạm/sát nhau được tự tách ra khi chốt.",
-  "Ảnh TIF nhiều kênh (Sentinel-2…): chọn 3 kênh hiển thị (Màu thật, Hồng ngoại, SWIR, Nông nghiệp hoặc tự chọn). Chỉ đổi hình hiển thị, gói xuất vẫn giữ nguyên TIF gốc đủ kênh."
- ],
- "tep": "phat_hanh/AirLabel_app_1.9.6.zip",
- "sha256": "093d033ca6bc6800625dc7600b684e6704e9bf4cde15ea9f62d211939e1d9896",
- "kich_thuoc": 9514647,
+ "phien_ban": "1.9.7",
+ "ghi_chu": [],
+ "tep": "phat_hanh/AirLabel_app_1.9.7.zip",
+ "sha256": "337b33c81fda3984dcab7eaf16129d6af9db0aa6131a773f3a57643f1984d018",
+ "kich_thuoc": 9521273,
  "bo_cai": "phat_hanh/AirLabel_Windows.exe"
 }
