@@ -1,8 +1,12 @@
 {
- "phien_ban": "1.9.7",
- "ghi_chu": [],
- "tep": "phat_hanh/AirLabel_app_1.9.7.zip",
- "sha256": "337b33c81fda3984dcab7eaf16129d6af9db0aa6131a773f3a57643f1984d018",
- "kich_thuoc": 9521273,
+ "phien_ban": "1.9.8",
+ "ghi_chu": [
+  "Esc ở hộp hỏi khoét hai nhãn chồng nhau: không khoét, trả cặp nhãn về vị trí cũ bằng cách hoàn tác đúng bước vẽ hoặc kéo node gây ra chỗ chồng (Ctrl + Y làm lại được).",
+  "Model ROI sân bay mới (tab Lớp, nút \"ROI vẽ sẵn\"): khoanh ranh giới sân bay, đường băng, đường lăn; tải model một lần (~460 MB), chạy GPU nếu có, không thì CPU. Dùng chung Python của AeroField.",
+  "Bỏ khung \"AI vẽ sẵn\" cùng hai model ranh giới sân bay cũ (DeepLabV3+ và U-Net); ROI thay vào chỗ đó."
+ ],
+ "tep": "phat_hanh/AirLabel_app_1.9.8.zip",
+ "sha256": "c0538b61eb49f0c1824b8c688263ad44b0f869f4faf85cf5054d43899b31a685",
+ "kich_thuoc": 9533475,
  "bo_cai": "phat_hanh/AirLabel_Windows.exe"
 }

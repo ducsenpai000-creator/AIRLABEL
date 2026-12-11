@@ -1,8 +1,12 @@
 {
- "phien_ban": "1.9.7",
- "ghi_chu": [],
- "tep": "phat_hanh/mac/AirLabel_app_mac_1.9.7.zip",
- "sha256": "6f8d0089b006cfdd778f6d8528384dacbb11e9c1c073319e30ec32386a56d6e4",
- "kich_thuoc": 9517679,
+ "phien_ban": "1.9.8",
+ "ghi_chu": [
+  "Esc ở hộp hỏi khoét hai nhãn chồng nhau: không khoét, trả cặp nhãn về vị trí cũ bằng cách hoàn tác đúng bước vẽ hoặc kéo node gây ra chỗ chồng (Ctrl + Y làm lại được).",
+  "Model ROI sân bay mới (tab Lớp, nút \"ROI vẽ sẵn\"): khoanh ranh giới sân bay, đường băng, đường lăn; tải model một lần (~460 MB), chạy GPU nếu có, không thì CPU. Dùng chung Python của AeroField.",
+  "Bỏ khung \"AI vẽ sẵn\" cùng hai model ranh giới sân bay cũ (DeepLabV3+ và U-Net); ROI thay vào chỗ đó."
+ ],
+ "tep": "phat_hanh/mac/AirLabel_app_mac_1.9.8.zip",
+ "sha256": "98ad95d10e38786641b68a258ab9a95b29d9c9e0fea941502fb2e724148b3cd9",
+ "kich_thuoc": 9529867,
  "bo_cai": "https://github.com/ducsenpai000-creator/AIRLABEL/releases/latest"
 }
