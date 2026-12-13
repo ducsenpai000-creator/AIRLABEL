@@ -1,11 +1,11 @@
 {
- "phien_ban": "1.9.10",
+ "phien_ban": "2.0",
  "ghi_chu": [
   "Đọc ảnh TIFF lớn nhanh hơn khoảng 3 lần (ảnh 15.000×15.000 px từ khoảng 17 giây còn khoảng 5 giây): TIFF 8 bit nén Deflate hoặc không nén được giải nén bằng bộ giải nén gốc của trình duyệt, kết quả pixel giống hệt cách cũ; dạng khác (LZW, 16 bit…) vẫn đọc như trước.",
   "Sửa lỗi chữ bị xuống dòng từng chữ: dòng báo trống ở danh sách đối tượng (\"Không có đối tượng nào khớp bộ lọc\") và thẻ giải thích lớp không có ảnh mẫu (lớp 27, 28) ở tab Thông tin."
  ],
- "tep": "phat_hanh/mac/AirLabel_app_mac_1.9.10.zip",
- "sha256": "51c6faa06ee3c39f3aea40ce42068e66295e36fdf172b0ab6fd84d83ebaadfff",
- "kich_thuoc": 9531902,
+ "tep": "phat_hanh/mac/AirLabel_app_mac_2.0.zip",
+ "sha256": "1a220de6d23db8a1d0da340f22132b2940e3ea5c3dc24b28059174f2c93f6a42",
+ "kich_thuoc": 9531897,
  "bo_cai": "https://github.com/ducsenpai000-creator/AIRLABEL/releases/latest"
 }
