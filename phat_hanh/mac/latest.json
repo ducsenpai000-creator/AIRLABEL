@@ -1,10 +1,11 @@
 {
- "phien_ban": "1.9.9",
+ "phien_ban": "1.9.10",
  "ghi_chu": [
-  "Lớp 27 đổi tên thành Ignore theo bộ AirlabelTemp V2.1.1 của nhóm (trước là VungChuaXacDinh): tên lớp, cột CLASS_NAME, mã trong classes_checked và cảnh báo C05/C09 đều ghi Ignore. Gói cũ có tên VungChuaXacDinh hoặc normal vẫn nhập được, cấu hình đã lưu tự đổi sang Ignore; giá trị mask vẫn là 27."
+  "Đọc ảnh TIFF lớn nhanh hơn khoảng 3 lần (ảnh 15.000×15.000 px từ khoảng 17 giây còn khoảng 5 giây): TIFF 8 bit nén Deflate hoặc không nén được giải nén bằng bộ giải nén gốc của trình duyệt, kết quả pixel giống hệt cách cũ; dạng khác (LZW, 16 bit…) vẫn đọc như trước.",
+  "Sửa lỗi chữ bị xuống dòng từng chữ: dòng báo trống ở danh sách đối tượng (\"Không có đối tượng nào khớp bộ lọc\") và thẻ giải thích lớp không có ảnh mẫu (lớp 27, 28) ở tab Thông tin."
  ],
- "tep": "phat_hanh/mac/AirLabel_app_mac_1.9.9.zip",
- "sha256": "772a37c525bf7b466280d7cd438bef954f44d414f9210736cc51c0b6e3a78a50",
- "kich_thuoc": 9529864,
+ "tep": "phat_hanh/mac/AirLabel_app_mac_1.9.10.zip",
+ "sha256": "51c6faa06ee3c39f3aea40ce42068e66295e36fdf172b0ab6fd84d83ebaadfff",
+ "kich_thuoc": 9531902,
  "bo_cai": "https://github.com/ducsenpai000-creator/AIRLABEL/releases/latest"
 }
