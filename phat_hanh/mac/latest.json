@@ -1,12 +1,10 @@
 {
- "phien_ban": "1.9.8",
+ "phien_ban": "1.9.9",
  "ghi_chu": [
-  "Esc ở hộp hỏi khoét hai nhãn chồng nhau: không khoét, trả cặp nhãn về vị trí cũ bằng cách hoàn tác đúng bước vẽ hoặc kéo node gây ra chỗ chồng (Ctrl + Y làm lại được).",
-  "Model ROI sân bay mới (tab Lớp, nút \"ROI vẽ sẵn\"): khoanh ranh giới sân bay, đường băng, đường lăn; tải model một lần (~460 MB), chạy GPU nếu có, không thì CPU. Dùng chung Python của AeroField.",
-  "Bỏ khung \"AI vẽ sẵn\" cùng hai model ranh giới sân bay cũ (DeepLabV3+ và U-Net); ROI thay vào chỗ đó."
+  "Lớp 27 đổi tên thành Ignore theo bộ AirlabelTemp V2.1.1 của nhóm (trước là VungChuaXacDinh): tên lớp, cột CLASS_NAME, mã trong classes_checked và cảnh báo C05/C09 đều ghi Ignore. Gói cũ có tên VungChuaXacDinh hoặc normal vẫn nhập được, cấu hình đã lưu tự đổi sang Ignore; giá trị mask vẫn là 27."
  ],
- "tep": "phat_hanh/mac/AirLabel_app_mac_1.9.8.zip",
- "sha256": "98ad95d10e38786641b68a258ab9a95b29d9c9e0fea941502fb2e724148b3cd9",
- "kich_thuoc": 9529867,
+ "tep": "phat_hanh/mac/AirLabel_app_mac_1.9.9.zip",
+ "sha256": "772a37c525bf7b466280d7cd438bef954f44d414f9210736cc51c0b6e3a78a50",
+ "kich_thuoc": 9529864,
  "bo_cai": "https://github.com/ducsenpai000-creator/AIRLABEL/releases/latest"
 }
