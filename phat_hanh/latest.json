@@ -1,11 +1,11 @@
 {
- "phien_ban": "2.0",
+ "phien_ban": "2.0.1",
  "ghi_chu": [
-  "Đọc ảnh TIFF lớn nhanh hơn khoảng 3 lần (ảnh 15.000×15.000 px từ khoảng 17 giây còn khoảng 5 giây): TIFF 8 bit nén Deflate hoặc không nén được giải nén bằng bộ giải nén gốc của trình duyệt, kết quả pixel giống hệt cách cũ; dạng khác (LZW, 16 bit…) vẫn đọc như trước.",
-  "Sửa lỗi chữ bị xuống dòng từng chữ: dòng báo trống ở danh sách đối tượng (\"Không có đối tượng nào khớp bộ lọc\") và thẻ giải thích lớp không có ảnh mẫu (lớp 27, 28) ở tab Thông tin."
+  "Ảnh rất lớn (từ 40 triệu pixel, TIFF dạng ô 8 bit) hiển thị theo ô: không còn dựng canvas cả ảnh nên ảnh 15.000×15.000 px giảm từ khoảng 3,7 GB còn khoảng 1,1 GB bộ nhớ, mở nhanh hơn và bớt khựng lúc kéo ảnh lần đầu. Ảnh không thuộc dạng này vẫn đọc như cũ.",
+  "Cắt chồng và chừa khoảng cách giữa các nhãn nhanh hơn khoảng 20–30% khi nhãn mới đè lên nhiều nhãn nhiều đỉnh (kết quả hình học giữ nguyên)."
  ],
- "tep": "phat_hanh/AirLabel_app_2.0.zip",
- "sha256": "5567f24acaf3c2c0bc73185b4abe6b7a3e9e879dea4495a319219b35fa1e2cd9",
- "kich_thuoc": 9535505,
+ "tep": "phat_hanh/AirLabel_app_2.0.1.zip",
+ "sha256": "8eb8c1dd9cba76037dbf970f79d6732c3b5945e3d3eb0d5791f94b58af73bb12",
+ "kich_thuoc": 9539528,
  "bo_cai": "phat_hanh/AirLabel_Windows.exe"
 }
