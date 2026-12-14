@@ -1,11 +1,11 @@
 {
- "phien_ban": "2.0.1",
+ "phien_ban": "2.0.2",
  "ghi_chu": [
-  "Ảnh rất lớn (từ 40 triệu pixel, TIFF dạng ô 8 bit) hiển thị theo ô: không còn dựng canvas cả ảnh nên ảnh 15.000×15.000 px giảm từ khoảng 3,7 GB còn khoảng 1,1 GB bộ nhớ, mở nhanh hơn và bớt khựng lúc kéo ảnh lần đầu. Ảnh không thuộc dạng này vẫn đọc như cũ.",
-  "Cắt chồng và chừa khoảng cách giữa các nhãn nhanh hơn khoảng 20–30% khi nhãn mới đè lên nhiều nhãn nhiều đỉnh (kết quả hình học giữ nguyên)."
+  "Tắt app khi đang chạy model ROI hoặc AeroField không còn để tiến trình chạy ngầm chiếm GPU/CPU làm máy lag: bấm đóng hoặc tải lại trang thì dừng ngay việc nền; cửa sổ mất thì máy chủ dừng việc nền rồi thoát hẳn; trên Windows máy chủ nằm trong một Job nên mọi tiến trình con tự bị dừng kể cả khi máy chủ bị kết thúc đột ngột.",
+  "Lượt ROI bị dừng không tự chạy lại ở chế độ CPU."
  ],
- "tep": "phat_hanh/AirLabel_app_2.0.1.zip",
- "sha256": "8eb8c1dd9cba76037dbf970f79d6732c3b5945e3d3eb0d5791f94b58af73bb12",
- "kich_thuoc": 9539528,
+ "tep": "phat_hanh/AirLabel_app_2.0.2.zip",
+ "sha256": "72b3a1badc12d4450d5c5cad96ec48b5a99ad25fdb5198d5c81fc667086a814e",
+ "kich_thuoc": 9541496,
  "bo_cai": "phat_hanh/AirLabel_Windows.exe"
 }
