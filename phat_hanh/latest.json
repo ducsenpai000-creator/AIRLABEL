@@ -1,11 +1,10 @@
 {
- "phien_ban": "2.0.2",
+ "phien_ban": "2.0.3",
  "ghi_chu": [
-  "Tắt app khi đang chạy model ROI hoặc AeroField không còn để tiến trình chạy ngầm chiếm GPU/CPU làm máy lag: bấm đóng hoặc tải lại trang thì dừng ngay việc nền; cửa sổ mất thì máy chủ dừng việc nền rồi thoát hẳn; trên Windows máy chủ nằm trong một Job nên mọi tiến trình con tự bị dừng kể cả khi máy chủ bị kết thúc đột ngột.",
-  "Lượt ROI bị dừng không tự chạy lại ở chế độ CPU."
+  "Sửa lỗi nút SAM bị ẩn dù model SAM đã tải đủ (từ khi bỏ khung AI vẽ sẵn ở 1.9.8): giờ nút SAM hiện ngay khi model SAM sẵn sàng."
  ],
- "tep": "phat_hanh/AirLabel_app_2.0.2.zip",
- "sha256": "72b3a1badc12d4450d5c5cad96ec48b5a99ad25fdb5198d5c81fc667086a814e",
- "kich_thuoc": 9541496,
+ "tep": "phat_hanh/AirLabel_app_2.0.3.zip",
+ "sha256": "5b3e5bd838a6d4e2f416c85edb6dfe7b775f824f54cc9408713ffd4f78a89971",
+ "kich_thuoc": 9541560,
  "bo_cai": "phat_hanh/AirLabel_Windows.exe"
 }
