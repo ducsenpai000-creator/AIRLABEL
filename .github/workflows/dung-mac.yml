@@ -1,5 +1,5 @@
 name: Dựng AirLabel cho macOS
-# (dựng lại 2.0.3: lần dựng đầu bị hủy giữa chừng ở job Apple Silicon)
+# (dựng lại 2.0.3: hai lần dựng trước bị hủy do máy chạy macOS của GitHub bận)
 # Dựng AirLabel.app và .dmg (Apple Silicon, Intel, gộp) từ gói app đã phát hành ở phat_hanh/mac/.
 # KHÔNG ghi đè file đang phát hành (ghi đè = xóa rồi tải lại, link bị 404 trong lúc đó). Thay vào đó:
 #   1. mỗi job dựng xong chỉ cất file vào artifact;
