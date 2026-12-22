@@ -1,11 +1,10 @@
 {
- "phien_ban": "2.0.5",
+ "phien_ban": "2.0.6",
  "ghi_chu": [
-  "Model ROI dùng cả hai model của gói airport_onnx: ngoài ranh giới sân bay còn vẽ sẵn đường băng, đường lăn, bãi đỗ máy bay, đường giao thông trong ranh giới (bản 2.0.4 chỉ có ranh giới). Tổng khoảng 450 MB, tải một lần khi bấm Tải model ROI; máy đã có model ranh giới chỉ tải thêm model các lớp.",
-  "Ảnh chưa biết m/px (tọa độ giả) chạy các lớp với mức 1,7 m/px."
+  "Công cụ Chọn (V): giữ Shift và kéo chuột trái để vẽ khung chọn nhiều nhãn (nhãn nào chạm khung thì được chọn thêm); không còn bị zoom hộp. Shift + bấm vào nhãn vẫn chọn hoặc bỏ chọn từng nhãn."
  ],
- "tep": "phat_hanh/AirLabel_app_2.0.5.zip",
- "sha256": "77ba98381ed36de7bfe031949bb03fcad33326b2e21f060fcd73349317cd9f97",
- "kich_thuoc": 9540688,
+ "tep": "phat_hanh/AirLabel_app_2.0.6.zip",
+ "sha256": "93ec00520be9ba523b504ee81cd62ffc59eb760905e3eb8164b4ae7b52c6de00",
+ "kich_thuoc": 9541597,
  "bo_cai": "phat_hanh/AirLabel_Windows.exe"
 }
