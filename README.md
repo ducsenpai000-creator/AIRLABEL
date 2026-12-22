@@ -25,7 +25,7 @@ Công cụ gán nhãn ảnh vệ tinh sân bay theo Quy trình V2. Mọi xử l�
 - Chỉ nhận ảnh **GeoTIFF (.tif)** có tọa độ.
 - Xuất ra một dạng duy nhất: gói nộp kiểm duyệt theo Quy trình V2 mục 8.3 (`1_NopBai/<người gán>/<lô>/<mã ảnh>/`), ghi thẳng thành thư mục (không nén zip) vào nơi bạn chọn qua hộp thoại chọn thư mục.
 - Mở lại ảnh đã xuất: nút **Thư mục** ở danh sách ảnh, chọn thư mục `1_NopBai` (hoặc thư mục ảnh thường, nút tự nhận ra).
-- AI AeroField v3 (tuỳ chọn, cả hai hệ): vẽ sẵn ranh giới sân bay, đường băng, đường lăn, đường giao thông, bãi đỗ máy bay; hợp với ảnh cảnh rộng có sân bay nhỏ. Vào tab **Lớp** (phần AI ở đầu tab), bấm **Tải AeroField** (khoảng 385 MB, một lần, cần Internet; sau đó dùng offline). Chạy bằng CPU, mỗi ảnh khoảng 1–4 phút.
+- **Ranh giới sân bay** (tuỳ chọn, cả hai hệ): vào tab **Lớp**, bấm **Tải model ROI** (một lần, cần Internet; sau đó dùng offline), rồi **ROI vẽ sẵn** để model khoanh sẵn ranh giới sân bay. Chạy GPU nếu có, không thì CPU. Kết quả cần rà và sửa trước khi chốt.
 - Cập nhật hay cài lại không đụng tới dữ liệu.
 
 ## Cập nhật
@@ -40,4 +40,4 @@ Mỗi lần mở, app tự kiểm tra bản mới (khi có mạng) và hỏi có
 | Releases (mỗi phiên bản một Release, link `releases/latest/download/...` luôn trỏ vào bản mới nhất) | Bản cài macOS (.dmg), dựng tự động bằng GitHub Actions |
 | `mac/`, `.github/workflows/dung-mac.yml` | Vỏ macOS và kịch bản dựng .dmg |
 | `phat_hanh/ai/` | Model AI app tự tải ở lần mở đầu (dùng chung hai hệ) |
-| Release `aerofield-v3`, `aerofield/`, `.github/workflows/aerofield.yml` | AeroField: model, mã suy luận và gói Python cho Windows, macOS (dựng và kiểm tra tự động trên cả ba nền tảng) |
+| Release `aerofield-v3`, `aerofield/`, `.github/workflows/aerofield.yml` | Gói Python dùng chung cho model ROI (nút AeroField đã bỏ khỏi giao diện từ 2.0.4); cũng chứa model và mã suy luận AeroField, cho Windows, macOS (dựng và kiểm tra tự động trên cả ba nền tảng) |

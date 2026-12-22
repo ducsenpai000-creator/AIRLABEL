@@ -1,10 +1,12 @@
 {
- "phien_ban": "2.0.3",
+ "phien_ban": "2.0.4",
  "ghi_chu": [
-  "Sửa lỗi nút SAM bị ẩn dù model SAM đã tải đủ (từ khi bỏ khung AI vẽ sẵn ở 1.9.8): giờ nút SAM hiện ngay khi model SAM sẵn sàng."
+  "Đổi model ROI sân bay sang bản mới nhất (airport_onnx, phase 1: ConvNeXt-T + UperNet, nhẹ hơn: khoảng 225 MB thay vì 460 MB). Model mới chỉ khoanh ranh giới sân bay, không còn vẽ đường băng và đường lăn. Lần đầu dùng, app tự tải model mới (cần Internet).",
+  "Khung ROI đổi tên thành \"Ranh giới sân bay\" (bỏ chữ ROI trong tiêu đề).",
+  "Bỏ khung AeroField khỏi giao diện (nút Tải AeroField, AeroField vẽ sẵn). Model ROI tự tải thành phần Python dùng chung khi máy chưa có, không cần AeroField."
  ],
- "tep": "phat_hanh/mac/AirLabel_app_mac_2.0.3.zip",
- "sha256": "f47c7cceb9e541ba1f804749526571e4836a10010e533676b99388a3a8de6f41",
- "kich_thuoc": 9538038,
+ "tep": "phat_hanh/mac/AirLabel_app_mac_2.0.4.zip",
+ "sha256": "6bb4d428efab4d9f7b44d18cd6b7416f6461cf86499140311793d6ae1f70c2c9",
+ "kich_thuoc": 9535205,
  "bo_cai": "https://github.com/ducsenpai000-creator/AIRLABEL/releases/latest"
 }
