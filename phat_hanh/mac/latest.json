@@ -1,12 +1,11 @@
 {
- "phien_ban": "2.0.4",
+ "phien_ban": "2.0.5",
  "ghi_chu": [
-  "Đổi model ROI sân bay sang bản mới nhất (airport_onnx, phase 1: ConvNeXt-T + UperNet, nhẹ hơn: khoảng 225 MB thay vì 460 MB). Model mới chỉ khoanh ranh giới sân bay, không còn vẽ đường băng và đường lăn. Lần đầu dùng, app tự tải model mới (cần Internet).",
-  "Khung ROI đổi tên thành \"Ranh giới sân bay\" (bỏ chữ ROI trong tiêu đề).",
-  "Bỏ khung AeroField khỏi giao diện (nút Tải AeroField, AeroField vẽ sẵn). Model ROI tự tải thành phần Python dùng chung khi máy chưa có, không cần AeroField."
+  "Model ROI dùng cả hai model của gói airport_onnx: ngoài ranh giới sân bay còn vẽ sẵn đường băng, đường lăn, bãi đỗ máy bay, đường giao thông trong ranh giới (bản 2.0.4 chỉ có ranh giới). Tổng khoảng 450 MB, tải một lần khi bấm Tải model ROI; máy đã có model ranh giới chỉ tải thêm model các lớp.",
+  "Ảnh chưa biết m/px (tọa độ giả) chạy các lớp với mức 1,7 m/px."
  ],
- "tep": "phat_hanh/mac/AirLabel_app_mac_2.0.4.zip",
- "sha256": "6bb4d428efab4d9f7b44d18cd6b7416f6461cf86499140311793d6ae1f70c2c9",
- "kich_thuoc": 9535205,
+ "tep": "phat_hanh/mac/AirLabel_app_mac_2.0.5.zip",
+ "sha256": "12570ab489aaac7d2ea2b4e53cb1cf263a0c97b69130cbbde1f6bebb17ed3391",
+ "kich_thuoc": 9537178,
  "bo_cai": "https://github.com/ducsenpai000-creator/AIRLABEL/releases/latest"
 }
