@@ -1,10 +1,13 @@
 {
- "phien_ban": "2.0.6",
+ "phien_ban": "2.0.7",
  "ghi_chu": [
-  "Công cụ Chọn (V): giữ Shift và kéo chuột trái để vẽ khung chọn nhiều nhãn (nhãn nào chạm khung thì được chọn thêm); không còn bị zoom hộp. Shift + bấm vào nhãn vẫn chọn hoặc bỏ chọn từng nhãn."
+  "Model ROI mới (v3.1): vẽ ranh giới sân bay, đường băng, đường lăn, bãi đỗ, đường giao thông và thêm khung xoay cho máy bay, xe. Máy bay được ghi chung là Máy bay vận tải, cần rà và đổi lại nếu khác. Bấm Tải model ROI để tải model mới (khoảng 545 MB, một lần); model cũ không dùng nữa.",
+  "Viền vùng do model vẽ gọn hơn nhiều trên ảnh độ phân giải cao: hết răng cưa, sửa nút không còn giật. Nhãn đã vẽ từ trước giữ nguyên, muốn có viền mới thì chạy lại model (chạy lại sẽ thay các nhãn model chưa khóa).",
+  "Khung bbox và bbox xoay luôn nằm trên nhãn polygon và được phép chồng lên. Lớp khung (máy bay, xe...) chỉ dùng dạng khung, lớp vùng chỉ dùng dạng polygon, không đổi qua lại.",
+  "Hộp hỏi khoét chỗ chồng: kéo dời được bằng thanh tiêu đề, kéo và lăn chuột để xem xung quanh, thêm nút thu nhỏ, phóng to và Đi tới chỗ đang chồng."
  ],
- "tep": "phat_hanh/mac/AirLabel_app_mac_2.0.6.zip",
- "sha256": "279aabbdca0bea62ace59c85a8bc97f2c0a430e28cf953d91ad3a0e776f28f5c",
- "kich_thuoc": 9538087,
+ "tep": "phat_hanh/mac/AirLabel_app_mac_2.0.7.zip",
+ "sha256": "f22e7e1f86a932422c01ed9a88f9013e9f4b86d6fb41b86d4a0eecd12e1a2001",
+ "kich_thuoc": 9581137,
  "bo_cai": "https://github.com/ducsenpai000-creator/AIRLABEL/releases/latest"
 }

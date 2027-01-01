@@ -109,6 +109,6 @@ jobs:
           gh release edit "$TAG" --draft=false --latest
           # chỉ giữ Release mới nhất (và Release AeroField): xóa các bản cũ, kể cả thẻ "mac" cũ. Làm SAU khi bản mới đã công bố nên link "latest" không bao giờ trống.
           for t in $(gh release list --limit 100 --json tagName --jq '.[].tagName'); do
-            if [ "$t" != "$TAG" ] && [ "$t" != "aerofield-v3" ]; then gh release delete "$t" --yes --cleanup-tag || true; fi
+            if [ "$t" != "$TAG" ] && [ "$t" != "aerofield-v3" ] && [ "$t" != "roi-v3" ]; then gh release delete "$t" --yes --cleanup-tag || true; fi
           done
           echo "Đã công bố $TAG"
